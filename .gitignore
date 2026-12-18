@@ -3,3 +3,7 @@ node_modules/
 dist/
 undercrypt/
 .DS_Store
+.env
+.env.*
+!.env.example
+npm-debug.log*
