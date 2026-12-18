@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { extname } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -20,7 +21,7 @@ const routes = new Set([
   '/three-LICENSE.txt',
 ])
 const asset = /^\/assets\/(?:[a-z]+\.png|fonts\/[a-z0-9-]+(?:\.woff2|-LICENSE\.txt))$/
-createServer(async (req, res) => {
+async function respond(root, req, res) {
   const path = req.url.split('?')[0] || '/'
   const file = path === '/' ? '/index.html' : path
   if (!['GET', 'HEAD'].includes(req.method) || !(routes.has(file) || asset.test(file))) {
@@ -28,7 +29,7 @@ createServer(async (req, res) => {
     return
   }
   try {
-    const source = new URL('./dist' + file, import.meta.url)
+    const source = new URL('.' + file, root)
     const { size, mtimeMs } = await stat(source)
     const type = types[extname(file)]
     const compress = type.startsWith('text') && /\bgzip\b/.test(req.headers['accept-encoding'] || '')
@@ -46,4 +47,13 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end()
   }
-}).listen(17383, '127.0.0.1')
+}
+
+// Tests bind an ephemeral loopback port. Only the installed entry point owns 17383.
+export function gameServer(root) {
+  return createServer((req, res) => respond(root, req, res))
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  gameServer(new URL('./dist/', import.meta.url)).listen(17383, '127.0.0.1')
+}
