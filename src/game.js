@@ -91,7 +91,7 @@ export function log(g, text, tone = 'plain') {
   if (g.messages.length > 40) g.messages.shift()
 }
 export function nameOf(u) {
-  return u.boss ? 'The Last Iris' : monsters[u.type].name
+  return u.boss ? 'The Last Iris' : (u.elite ? u.elite + ' ' : '') + monsters[u.type].name
 }
 export const targets = (g, range, aimed = false) => {
   const [x, z] = dirs[g.dir]
@@ -104,27 +104,63 @@ export const targets = (g, range, aimed = false) => {
     })
     .sort((a, b) => distance(a, g) - distance(b, g))
 }
-function hurt(g, u, damage, fx) {
+export const supplies = {
+  ether: ['Moon Ether', 'Refill mana.'],
+  bomb: ['Cinder Bomb', 'Deal 12 damage within 3.5 tiles.'],
+  aegis: ['Aegis Salt', 'Absorb the next 8 damage.'],
+}
+
+function findGear(g, dice, options, fx) {
+  const item = award(g, dice, options)
+  log(g, 'Found ' + describe(item).name + '!', item.tier >= 2 ? 'violet' : 'gold')
+  if (!fx.some((e) => e.kind === 'loot')) fx.push({ kind: 'loot' })
+}
+
+function attack(g, u, bolt, fx) {
+  const s = stats(g)
+  const crit = lootDice(g, g.turn, u.uid, 99)() * 100 < s.crit
+  const bonus = u.frozen ? s.shatter : 0
+  const resist = bolt ? (u.elite === 'Hexproof' ? 3 : 0) : (u.elite === 'Ironclad' ? 2 : 0)
+  const damage = Math.max(1, (bolt ? s.magic : s.power) + bonus - resist)
+  if (crit || bonus) log(g, (crit ? 'Critical hit! ' : '') + (bonus ? 'Shatter +' + bonus + '!' : ''), 'ice')
+  hurt(g, u, crit ? damage * 2 : damage, fx, crit)
+}
+
+function hurt(g, u, damage, fx, crit = false) {
   u.hp -= damage
   u.awake = true
-  fx.push({ kind: 'hit', uid: u.uid, amount: damage, x: u.x, z: u.z })
+  fx.push({ kind: 'hit', uid: u.uid, amount: damage, crit, x: u.x, z: u.z })
   if (u.hp > 0) {
     log(g, nameOf(u) + ' takes ' + damage + ' damage.')
     return
   }
   g.units.splice(g.units.indexOf(u), 1)
-  const xp = monsters[u.type].xp
+  const s = stats(g)
+  const xp = monsters[u.type].xp + (u.elite ? 4 : 0)
   g.xp += xp
-  g.gold += xp
+  g.gold += xp + s.bonus
+  g.hp = Math.min(s.maxHp, g.hp + s.leech)
+  g.mp = Math.min(s.maxMp, g.mp + s.siphon)
   g.kills++
   log(g, nameOf(u) + ' slain! +' + xp + ' XP', 'gold')
   fx.push({ kind: 'kill', uid: u.uid, x: u.x, z: u.z })
   if (u.boss) g.status = 'won'
+  else {
+    const dice = lootDice(g, u.uid, 0, 17)
+    if (u.elite) findGear(g, dice, { minTier: g.floor >= 4 ? 3 : 2 }, fx)
+    else if (u.uid === 0) findGear(g, dice, { slot: 'armor', minTier: 1 }, fx)
+    else if (dice() < 0.23) findGear(g, dice, {}, fx)
+  }
 }
 function collect(g, fx) {
   const item = g.loot.find((o) => distance(o, g) === 0)
   if (!item) return
   g.loot.splice(g.loot.indexOf(item), 1)
+  const dice = lootDice(g, item.x, item.z, 37)
+  const supply = (key) => {
+    g.supplies[key]++
+    log(g, 'Found ' + supplies[key][0] + '.', 'ice')
+  }
   fx.push({ kind: 'loot' })
   if (item.type === 'key') {
     g.key = true
@@ -132,29 +168,49 @@ function collect(g, fx) {
   } else if (item.type === 'potion') {
     g.potions++
     log(g, 'Found a healing potion.', 'heal')
+    supply(dice() < 0.5 ? 'aegis' : 'bomb')
   } else if (item.type === 'sword') {
     g.power++
-    log(g, 'Forge steel! +1 sword damage.', 'gold')
+    log(g, 'Forge steel! +1 melee damage.', 'gold')
+    findGear(g, dice, { slot: 'weapon', minTier: 1 }, fx)
   } else if (item.type === 'scroll') {
     g.magic++
     g.maxMp += 2
-    g.mp = g.maxMp
+    g.mp = stats(g).maxMp
     log(g, 'Arcane scroll! +1 magic, +2 max mana.', 'ice')
+    findGear(g, dice, { slot: 'amulet' }, fx)
   } else if (item.type === 'spring') {
-    g.hp = Math.min(g.maxHp, g.hp + 12)
-    g.mp = g.maxMp
+    g.hp = Math.min(stats(g).maxHp, g.hp + 12)
+    g.mp = stats(g).maxMp
     fx.push({ kind: 'heal' })
     log(g, 'Moonwell restores health and mana.', 'heal')
+    supply('ether')
   } else if (item.type === 'coin') {
     g.gold += 15
     log(g, 'Found a purse of 15 gold.', 'gold')
+    if (roomAt(g)?.kind === 'roost') findGear(g, dice, { slot: 'boots' }, fx)
   } else {
     g.potions++
     g.gold += 20
-    g.mp = g.maxMp
+    g.mp = stats(g).maxMp
     log(g, '+20 gold, +1 potion, mana filled!', 'gold')
+    const entry = roomAt(g)?.kind === 'entry'
+    findGear(g, dice, { slot: entry ? 'helm' : undefined, minTier: entry ? 1 : 2 }, fx)
+    supply(['ether', 'bomb', 'aegis'][Math.floor(dice() * 3)])
   }
 }
+function takeDamage(g, damage, fx, attacker) {
+  const blocked = Math.min(g.barrier, damage)
+  g.barrier -= blocked
+  damage -= blocked
+  if (blocked) log(g, 'Aegis absorbs ' + blocked + ' damage.', 'ice')
+  if (!damage) return
+  g.hp = Math.max(0, g.hp - damage)
+  log(g, (attacker ? nameOf(attacker) : 'Blood rune') + ' hits you for ' + damage + '.', 'hurt')
+  fx.push({ kind: 'ouch', uid: attacker?.uid, amount: damage })
+  if (!g.hp) g.status = 'dead'
+}
+
 function triggerRune(g, actor, fx) {
   const trap = g.traps?.find((p) => p.x === actor.x && p.z === actor.z)
   if (!trap) return
@@ -164,12 +220,12 @@ function triggerRune(g, actor, fx) {
     hurt(g, actor, 12, fx)
     return
   }
-  g.hp = Math.max(0, g.hp - 4)
-  log(g, 'Blood rune! You lose 4 HP.', 'hurt')
-  fx.push({ kind: 'ouch', amount: 4 })
-  if (!g.hp) g.status = 'dead'
+  const damage = 4 - stats(g).warding
+  if (!damage) log(g, 'Your boots dispel the rune!', 'ice')
+  takeDamage(g, damage, fx)
 }
 function enemyTurn(g, fx) {
+  const s = stats(g)
   // Build a distance field once for all pursuing monsters.
   const steps = { [id(g.x, g.z)]: 0 },
     queue = [[g.x, g.z]]
@@ -193,13 +249,14 @@ function enemyTurn(g, fx) {
     }
     if (dist <= 1 || (u.type === 'eye' && dist <= 3.1 && clear(g, u, g) && g.turn % 2 === 0)) {
       const dmg = monsters[u.type].power + Math.floor((g.floor - 1) / 2) + (u.boss ? 2 : 0)
-      g.hp = Math.max(0, g.hp - dmg)
-      log(g, nameOf(u) + ' hits you for ' + dmg + '.', 'hurt')
-      fx.push({ kind: 'ouch', uid: u.uid, amount: dmg })
-      if (!g.hp) {
-        g.status = 'dead'
-        return
+      takeDamage(g, Math.max(1, Math.round(dmg * (1 - s.armor / 100))), fx, u)
+      if (!g.hp) return
+      if (u.elite === 'Hollow' && g.mp) {
+        g.mp = Math.max(0, g.mp - 2)
+        log(g, 'Hollow touch drains mana.', 'violet')
       }
+      if (s.thorns) hurt(g, u, s.thorns, fx)
+      if (g.status === 'won') return
     } else {
       let best = steps[id(u.x, u.z)],
         dest
@@ -226,11 +283,11 @@ export function choose(g, i) {
   if (i === 1) {
     g.magic += 3
     g.maxMp += 3
-    g.mp = g.maxMp
+    g.mp = stats(g).maxMp
   }
   if (i === 2) {
     g.maxHp += 8
-    g.hp = Math.min(g.maxHp, g.hp + 16)
+    g.hp = Math.min(stats(g).maxHp, g.hp + 16)
   }
   g.relics[i]++
   g.status = 'play'
@@ -239,6 +296,7 @@ export function choose(g, i) {
 export function act(g, action, uid) {
   const fx = []
   if (g.status !== 'play') return fx
+  const s = stats(g)
   const fail = (text) => {
     log(g, text)
     return [{ kind: 'miss' }]
@@ -256,7 +314,7 @@ export function act(g, action, uid) {
     const u = g.units.find((v) => v.x === x && v.z === z)
     if (u) {
       fx.push({ kind: 'swing' })
-      hurt(g, u, g.power, fx)
+      attack(g, u, false, fx)
     } else {
       g.x = x
       g.z = z
@@ -278,7 +336,7 @@ export function act(g, action, uid) {
     if (!u) return fail(bolt ? 'No visible enemy ahead.' : 'Out of reach. Move closer.')
     if (bolt) g.mp -= 3
     fx.push({ kind: bolt ? 'cast' : 'swing' })
-    hurt(g, u, bolt ? g.magic : g.power, fx)
+    attack(g, u, bolt, fx)
   } else if (action === 'goldstorm') {
     if (g.gold < 30) return fail('Goldstorm needs 30 gold.')
     const list = g.units.filter((u) => distance(u, g) <= 6 && clear(g, u, g))
@@ -294,15 +352,34 @@ export function act(g, action, uid) {
     g.mp -= 5
     fx.push({ kind: 'frost' })
     for (const u of list) {
-      u.frozen = 3
-      hurt(g, u, g.magic - 5, fx)
+      u.frozen = 3 + s.freeze
+      hurt(g, u, Math.max(1, s.magic - 5 - (u.elite === 'Hexproof' ? 3 : 0)), fx)
     }
     log(g, 'Frost Nova freezes nearby foes!', 'ice')
+  } else if (Object.hasOwn(supplies, action)) {
+    if (!g.supplies[action]) return fail('None left.')
+    if (action === 'ether') {
+      if (g.mp === s.maxMp) return fail('Mana is full.')
+      g.mp = s.maxMp
+      fx.push({ kind: 'ether' })
+      log(g, 'Moon Ether restores your mana.', 'ice')
+    } else if (action === 'aegis') {
+      if (g.barrier) return fail('Aegis is already active.')
+      g.barrier = 8
+      fx.push({ kind: 'aegis' })
+      log(g, 'Aegis shields you for 8 damage.', 'ice')
+    } else {
+      const near = g.units.filter((u) => distance(u, g) <= 3.5 && clear(g, u, g))
+      if (!near.length) return fail('No enemies in blast range.')
+      fx.push({ kind: 'bomb' })
+      for (const u of near) hurt(g, u, 12, fx)
+    }
+    g.supplies[action]--
   } else if (action === 'potion') {
     if (!g.potions) return fail('No potions left.')
-    if (g.hp === g.maxHp) return fail('Already at full health.')
+    if (g.hp === s.maxHp) return fail('Already at full health.')
     g.potions--
-    const amount = Math.min(g.maxHp - g.hp, 16)
+    const amount = Math.min(s.maxHp - g.hp, 16 + s.medicine)
     g.hp += amount
     log(g, 'Restored ' + amount + ' health.', 'heal')
     fx.push({ kind: 'heal' })
@@ -310,13 +387,13 @@ export function act(g, action, uid) {
     log(g, 'You wait and recover mana.', 'ice')
   } else return fx
   g.turn++
-  if (!['bolt', 'frost'].includes(action)) g.mp = Math.min(g.maxMp, g.mp + (action === 'wait' ? 3 : 1))
+  if (!['bolt', 'frost'].includes(action)) g.mp = Math.min(s.maxMp, g.mp + (action === 'wait' ? 3 : 1))
   if (g.status !== 'play') return fx
   if (distance(g, g.gate) === 0 && !g.boss) {
     if (g.key) {
       g.floor++
-      g.hp = Math.min(g.maxHp, g.hp + 10)
-      g.mp = g.maxMp
+      g.hp = Math.min(s.maxHp, g.hp + 10)
+      g.mp = s.maxMp
       makeFloor(g)
       return [{ kind: 'descend' }]
     }

@@ -116,3 +116,82 @@ test('old runs gain gear and unspent points, reloads retain equipment once and p
   assert.equal(points(next), 1)
   assert.equal(stats(next).power, 21)
 })
+
+test('guaranteed armor, treasure and elite drops survive replay without rerolling', () => {
+  const g = newGame(8)
+  const elite = g.units.find((u) => u.elite)
+  assert.ok(elite)
+  const copy = structuredClone(g)
+  for (const run of [g, copy]) {
+    act(run, 'bolt')
+    assert.equal(run.gear.at(-1).slot, 'armor')
+    assert.ok(run.gear.at(-1).tier >= 1)
+    run.units = []
+    act(run, 'west')
+    act(run, 'forward')
+    act(run, 'forward')
+    assert.equal(run.gear.at(-1).slot, 'helm')
+    run.units = [{ ...elite, x: -1, z: -3, hp: 1 }]
+    act(run, 'strike')
+    assert.ok(run.gear.at(-1).tier >= 2)
+  }
+  assert.deepEqual(g.gear, copy.gear)
+})
+
+test('armor, barriers, retaliation and kill rewards resolve in order, even on a fatal hit', () => {
+  const g = newGame(38)
+  for (const slot of ['ring','boots','armor']) manage(g, 'equip', grant(g, slot, 'thorn').id)
+  manage(g, 'equip', grant(g, 'amulet', 'ember').id)
+  g.units = [{ ...g.units[0], type: 'eye', hp: 3, z: -1 }]
+  g.hp = 10
+  act(g, 'aegis')
+  assert.equal(g.hp, 11)
+  assert.equal(g.barrier, 5)
+  assert.equal(g.kills, 1)
+  act(g, 'aegis')
+  assert.equal(g.turn, 1)
+  g.units = [{ type: 'eye', uid: 77, x: 0, z: -1, hp: 3 }]
+  g.barrier = 0
+  g.hp = 3
+  act(g, 'wait')
+  assert.equal(g.status, 'dead')
+  assert.equal(g.units[0].hp, 3)
+})
+
+test('consumables spend a turn only when used and bombs leave distant units alone', () => {
+  const g = newGame(19)
+  const far = g.units.filter((u) => Math.hypot(u.x,u.z) > 3.5)
+  const health = far.map((u) => u.hp)
+  act(g, 'ether')
+  assert.equal(g.turn, 0)
+  g.mp = 0
+  act(g, 'ether')
+  assert.equal(g.mp, g.maxMp)
+  assert.equal(g.supplies.ether, 0)
+  act(g, 'bomb')
+  assert.equal(g.kills, 2)
+  assert.deepEqual(far.map((u) => u.hp), health)
+  assert.equal(g.supplies.bomb, 0)
+  g.units = []
+  g.supplies.bomb = 1
+  act(g, 'bomb')
+  assert.equal(g.turn, 2)
+  assert.equal(g.supplies.bomb, 1)
+})
+
+test('frozen foes take bonus damage from both direct and bump attacks, with mastery extending Nova', () => {
+  const g = newGame(77, { role: 'Arcanist' })
+  g.level = 4
+  for (let i=0; i<3; i++) manage(g, 'learn', 'mystic')
+  const u = g.units[0]
+  Object.assign(u, { hp: 100, z: -1 })
+  g.units = [u]
+  act(g, 'frost')
+  assert.equal(u.hp, 93)
+  assert.equal(u.frozen, 3)
+  act(g, 'forward')
+  assert.equal(u.hp, 81)
+  act(g, 'bolt')
+  assert.equal(u.hp, 61)
+  assert.equal(u.frozen, 1)
+})

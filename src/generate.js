@@ -152,6 +152,13 @@ export function generate(seed, floor, boss, monsters) {
       const index = cells.findIndex((p) => Math.hypot(p.x, p.z) > 6)
       const [{ x, z }] = cells.splice(index, 1)
       foe(enemies[i], x, z)
+      if (r.kind === 'treasury' && !i) {
+        // Leave the layout's random stream untouched when promoting a guard.
+        const guard = units.at(-1)
+        guard.elite = ['Ironclad', 'Hexproof', 'Hollow'][((seed + floor + guard.uid) >>> 0) % 3]
+        guard.max += 5 + floor
+        guard.hp = guard.max
+      }
     }
     // Red pressure runes never occupy a one-tile passage. There is always
     // room to evade them or turn them against the inhabitants.

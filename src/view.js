@@ -242,7 +242,7 @@ export async function createView(canvas, g, settings) {
   function spawn(unit) {
     const map = tex[unit.type]
     const [height, floating] = dimensions[unit.type]
-    const h = unit.boss ? 2.95 : height,
+    const h = unit.boss ? 2.95 : height * (unit.elite ? 1.18 : 1),
       w = (map.image.width / map.image.height) * h
     const model = new T.Mesh(
       new T.PlaneGeometry(1, 1).translate(0, 0.5, 0),
@@ -261,7 +261,7 @@ export async function createView(canvas, g, settings) {
     shadow.rotation.x = -pi / 2
     shadow.renderOrder = -0.5
     const tag = document.createElement('div')
-    tag.className = unit.boss ? 'target boss' : 'target'
+    tag.className = unit.boss ? 'target boss' : unit.elite ? 'target elite' : 'target'
     tag.innerHTML = '<span></span><i><b></b></i>'
     tag.firstChild.textContent = nameOf(unit)
     document.querySelector(unit.boss ? '#location' : '#labels').append(tag)
@@ -373,7 +373,7 @@ export async function createView(canvas, g, settings) {
       m.rotation.y = camera.rotation.y
       m.rotation.z = motion() ? Math.sin(phase) * (fly ? 0.061 : 0.01) + Math.sin(c.hit * pi * 3) * 0.09 : 0
       m.scale.set(c.w * (1 - breath) * factor, c.h * (1 + breath) * factor, 1)
-      m.material.color.set(u.frozen ? 0x72eaff : 0xffffff)
+      m.material.color.set(u.frozen ? 0x72eaff : u.elite ? 0xffbe65 : 0xffffff)
       if (c.hit > 0.4) m.material.color.multiplyScalar(2.5)
       s.position.set(c.x, 0.046, c.z)
       if (!fly) {
@@ -395,7 +395,7 @@ export async function createView(canvas, g, settings) {
         distance(u, g) < 7 &&
         clear(g, u, g) &&
         !c.dying
-      tag.hidden = !(visible && (focus === c || u.hp < u.max || u.frozen || u.boss))
+      tag.hidden = !(visible && (focus === c || u.hp < u.max || u.frozen || u.boss || u.elite))
       if (!tag.hidden) {
         if (!u.boss) {
           const { x, y } = ndc(screen)
@@ -520,10 +520,10 @@ export async function createView(canvas, g, settings) {
         if (motion() && !settings.thirdPerson) impact(list[0]?.kind, x, y)
         if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) continue
         const label = document.createElement('b')
-        label.className = 'damage'
+        label.className = fx.crit ? 'damage critical' : 'damage'
         label.style.left = x + 'px'
         label.style.top = y + 'px'
-        label.textContent = '−' + fx.amount
+        label.textContent = '−' + fx.amount + (fx.crit ? '!' : '')
         document.querySelector('#labels').append(label)
         setTimeout(() => label.remove(), 750)
       }
