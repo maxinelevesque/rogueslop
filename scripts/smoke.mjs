@@ -1,0 +1,92 @@
+// Use a disposable browser profile and the same read-only handler as the private host.
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { chromium } from 'playwright-core'
+import { gameServer } from '../hosting/serve.mjs'
+
+const root = new URL('../dist/', import.meta.url)
+const server = gameServer(root)
+const errors = []
+let browser
+
+async function play(url, mobile) {
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1120, height: 720 },
+    hasTouch: mobile,
+    isMobile: mobile,
+    reducedMotion: 'reduce',
+    offline: !mobile,
+  })
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text().slice(0, 500))
+  })
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(response.status() + ' ' + response.url().slice(0, 150))
+  })
+  page.on('requestfailed', (request) => errors.push('Request failed ' + request.url().slice(0, 150)))
+  const press = (selector) => mobile ? page.locator(selector).tap() : page.locator(selector).click()
+  const ready = () => page.locator('#curtain').waitFor({ state: 'hidden' })
+  const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('undercrypt-1-slots'))[0])
+  try {
+    await page.goto(url)
+    await ready()
+    await press('#menu [data-action="new"]')
+    await page.locator('#heroName').fill('Ember')
+    await press('[data-action="role-1"]')
+    await press('#begin')
+    await page.locator('body.play #world').waitFor()
+    await page.waitForFunction(() => {
+      const gl = document.querySelector('#world').getContext('webgl2')
+      return gl && !gl.isContextLost() && gl.drawingBufferWidth > 0
+    })
+    if (mobile) {
+      await press('#belt [data-action="bolt"]')
+      const run = await save()
+      assert.equal(run.turn, 1)
+      assert.equal(run.kills, 1)
+      assert.equal(run.hero.role, 'Arcanist')
+      assert.equal(run.hero.name, 'Ember')
+      await page.reload()
+      await ready()
+      await press('#menu [data-action="load-0"]')
+      const resumed = await save()
+      delete run.savedAt
+      delete resumed.savedAt
+      assert.deepEqual(resumed, run)
+    } else {
+      await page.keyboard.press('v')
+      await page.locator('#arms').waitFor({ state: 'visible' })
+      await page.keyboard.press('2')
+      await page.waitForFunction(() => document.querySelector('#mp').textContent === '15 / 18')
+    }
+    assert.deepEqual(errors, [])
+    console.log(mobile ? 'Touch, spell and save reload passed.' : 'Offline play, camera and keyboard passed.')
+  } catch (error) {
+    console.error('Browser diagnostics', errors)
+    throw error
+  } finally {
+    await page.close()
+  }
+}
+
+try {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const url = 'http://127.0.0.1:' + server.address().port
+  for (const path of ['/package.json', '/src/main.js', '/.env']) {
+    assert.equal((await fetch(url + path)).status, 404, path)
+  }
+  assert.equal((await fetch(url, { method: 'POST' })).status, 404)
+  assert.equal((await fetch(url + '/main.js', { method: 'HEAD' })).status, 200)
+  console.log('Production file allowlist passed.')
+  browser = await chromium.launch({
+    channel: process.env.ROGUESLOP_CHROMIUM === 'bundled' ? undefined : 'chrome',
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  })
+  await play(url, true)
+  await play(new URL('Rogueslop.html', root).href, false)
+} finally {
+  server.close()
+  await browser?.close()
+}

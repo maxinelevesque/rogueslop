@@ -40,11 +40,12 @@ if (
   unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN &&
   npm ci --prefer-offline --no-audit --no-fund &&
   npm run check &&
+  npm run test:browser &&
   sh -n hosting/install.sh &&
   node --check hosting/serve.mjs &&
   sh -n scripts/verify-pr.sh
 ); then
-  publish success 'Clean install, simulations, both builds and hosting checks passed locally'
+  publish success 'Clean install, tests, builds, browser and hosting checks passed locally'
   echo "Posted a passing result for $sha."
 else
   publish failure 'Local verification failed. See the output of npm run verify:pr.'
