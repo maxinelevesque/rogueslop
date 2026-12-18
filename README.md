@@ -62,7 +62,7 @@ Each valid action gives enemies a turn. Opening panels, turning in place and cha
 
 - [Game rules and progression](src/game.js) and [floor generation](src/generate.js)
 - [World geometry and materials](src/dungeon.js)
-- [Renderer](src/view.js), [hero models](src/hero.js), [architectural details](src/ornaments.js)
+- [Renderer](src/view.js), [hero models](src/hero.js), [architectural details](src/ornaments.js) and [combat effects](src/sorcery.js)
 - [Classes, appearance and save slots](src/saves.js)
 - [Procedural art](src/art.js), [room textures](src/rooms.js) and [original asset prompts](ART.md)
 - [Interface](src/main.js), [map](src/map.js) and [audio](src/audio.js)

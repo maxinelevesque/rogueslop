@@ -1,4 +1,5 @@
 import { stainedGlass, shaft, border, cobweb } from './ornaments.js'
+import { sorcery } from './sorcery.js'
 import { heroModel } from './hero.js'
 import { roomTextures } from './rooms.js'
 import * as T from 'three'
@@ -85,6 +86,7 @@ export async function createView(canvas, g, settings) {
   scene.background = new T.Color(0x10081f)
   scene.fog = new T.FogExp2(0x230e40, 0.036)
   const tex = await textures()
+  const magic = sorcery(scene, tex)
   let mode = 'home',
     stage,
     player,
@@ -113,6 +115,7 @@ export async function createView(canvas, g, settings) {
   shade.position.y = 0.043
   function stop() {
     mode = 'home'
+    magic.clear()
     hall?.dispose()
     hall = null
     player?.dispose()
@@ -448,6 +451,7 @@ export async function createView(canvas, g, settings) {
     hall.update(t, camera.position, settings.thirdPerson ? pivot : null, camera.rotation.y)
     updateCharacters(dt, t)
     dust(time)
+    magic.update(dt)
     renderer.render(scene, camera)
     requestAnimationFrame(render)
   }
@@ -490,6 +494,7 @@ export async function createView(canvas, g, settings) {
   }
   function effects(list) {
     focus = null
+    const targets = []
     for (const fx of list) {
       const c = characters.find((o) => o.unit.uid === fx.uid)
       if (fx.kind === 'turn')
@@ -509,6 +514,7 @@ export async function createView(canvas, g, settings) {
         c.hit = 1
         const point = c.model.position.clone()
         point.y += c.h * 0.6
+        targets.push(point.clone())
         if (motion()) burst(point, colors[c.unit.type], list[0]?.kind === 'goldstorm')
         const { x, y } = ndc(point.project(camera))
         if (motion() && !settings.thirdPerson) impact(list[0]?.kind, x, y)
@@ -522,6 +528,14 @@ export async function createView(canvas, g, settings) {
         setTimeout(() => label.remove(), 750)
       }
       if (c && fx.kind === 'kill') c.dying = true
+    }
+    if (!motion()) return
+    const origin = vec().set(g.x * TILE, 0, g.z * TILE)
+    for (const { kind } of list) {
+      // Prefer the restorative effect when a moonwell also sends a loot event.
+      if (kind === 'loot' && list.some((f) => f.kind === 'heal')) continue
+      magic.cast(kind, origin, targets, yaw)
+      hall.illuminate(kind, origin)
     }
   }
   window.addEventListener('resize', resize)

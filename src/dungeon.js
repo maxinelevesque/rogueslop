@@ -138,7 +138,18 @@ export function buildDungeon(scene, g, tex) {
   const stone = masonry(tex, g.floor)
   const acid = { x: 0, y: 0.41, z: 0, color: [0.24, 1, 0.055], power: 0 }
   const treasure = { x: 0, y: 0.4, z: 0, color: [1, 0.48, 0.03], power: 0 }
-  lights.push(acid, treasure)
+  const flare = { x: 0, y: 1.45, z: 0, color: ambient, power: 0 }
+  const spellLights = {
+    cast: violet,
+    swing: blue,
+    frost: [0.04, 0.74, 1],
+    goldstorm: warm,
+    heal: [0.1, 1, 0.36],
+    descend: ambient,
+    loot: warm,
+  }
+  let previous = 0
+  lights.push(acid, treasure, flare)
   const light = (x, y, z, color, power) => lights.push({ x, y, z, color, power })
   function bake(geo, x, y, z, color, style = 0, u = 1, v = 1) {
     const uv = geo.attributes.uv
@@ -702,6 +713,13 @@ export function buildDungeon(scene, g, tex) {
   const inFront = (p) => p.x * clip.x + p.z * clip.y + clip.z >= 0
   return {
     inFront,
+    illuminate(kind, origin) {
+      if (!spellLights[kind]) return
+      flare.color = spellLights[kind]
+      flare.x = origin.x
+      flare.z = origin.z
+      flare.power = kind === 'swing' ? 6 : kind === 'goldstorm' ? 32 : 17
+    },
     pickups,
     burn,
     update(t, cam, player, yaw) {
@@ -726,6 +744,8 @@ export function buildDungeon(scene, g, tex) {
         apron.visible = sides[0].visible = sides[1].visible = false
       }
       for (const m of fixtures) m.visible = inFront(m.position)
+      flare.power = t === 0 ? 0 : flare.power * Math.exp(-Math.max(0, t - previous) * 6)
+      previous = t
       const u = stone.uniforms
       u.time.value = t
       const slime = g.units.find(
