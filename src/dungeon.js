@@ -1,0 +1,500 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { dirs, id, random } from './game.js'
+import { vortex } from './art.js'
+
+export const TILE = 2.8
+const pi = Math.PI
+const themes = [
+  [0.55, 0.21, 1],
+  [1, 0.22, 0.09],
+  [0.03, 0.64, 1],
+  [1, 0.06, 0.29],
+  [0.8, 0.1, 0.89],
+]
+const warm = [1, 0.29, 0.025]
+const violet = [0.37, 0.055, 1]
+const blue = [0.02, 0.51, 1]
+
+// Shade the masonry in palette space, with a short, camera-local list of lights.
+function masonry(tex, floor) {
+  const lights = Array.from({ length: 12 }, () => new T.Vector4())
+  const colors = lights.map(() => new T.Vector3())
+  return new T.ShaderMaterial({
+    uniforms: {
+      stone: { value: tex.stone },
+      slab: { value: tex.floor },
+      lights: { value: lights },
+      colors: { value: colors },
+      time: { value: 0 },
+      theme: { value: new T.Vector3(...themes[floor - 1]) },
+    },
+    vertexShader: `
+      attribute vec4 paint;
+      varying vec4 tint;
+      varying vec3 pos,n;
+      varying vec2 v;
+      void main() {
+        pos=position; n=normal; v=uv; tint=paint;
+        gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 pos,n;
+      varying vec2 v;
+      varying vec4 tint;
+      uniform sampler2D stone,slab;
+      uniform vec4 lights[12];
+      uniform vec3 colors[12],theme;
+      uniform float time;
+      void main(){
+        bool ground=tint.w>.5;
+        vec3 albedo=tint.w<-.5?vec3(.43):ground?texture2D(slab,v).rgb:texture2D(stone,v).rgb;
+        albedo=pow(albedo,vec3(1.19))*1.25*tint.rgb;
+        vec3 lot=cameraPosition-pos;
+        float dist=length(lot);
+        vec3 dir=normalize(lot);
+        float ao=ground?1.:.66+.34*smoothstep(0.,1.,pos.y);
+        float sky=1.-.6*smoothstep(3.,7.5,pos.y);
+        vec3 light=(vec3(.085,.12,.31)+theme*.068+vec3(.092,.14,.26)*max(0.,n.y))*ao*sky;
+        light+=vec3(.16,.27,.54)/(1.+.20*dist*dist);
+        vec3 spec=vec3(0.);
+        vec3 norm=normalize(cross(dFdx(pos),dFdy(pos)));
+        if(ground) {
+          vec2 j=vec2(.0045,0.);
+          vec2 diff=vec2(texture2D(slab,v+j).r-texture2D(slab,v-j).r,texture2D(slab,v+j.yx).r-texture2D(slab,v-j.yx).r);
+          norm=normalize(n+vec3(-diff.x,0.,diff.y)*1.2);
+        }
+        for(int i=0;i<12;i++){
+          vec3 d=lights[i].xyz-pos;
+          float r=dot(d,d);
+          float flicker=1.+.038*sin(time*7.+lights[i].x)+.028*sin(time*13.+lights[i].z);
+          vec3 c=colors[i]*lights[i].w*flicker/(.64+r);
+          vec3 l=normalize(d);
+          light+=c*(.17+.68*max(0.,dot(l,norm)));
+          if(ground) {
+            float s=max(0.,dot(norm,normalize(l+dir)));
+            spec+=c*(.45*pow(s,12.)+1.55*pow(s,65.))*albedo.g;
+          }
+        }
+        vec3 color=albedo*light+spec;
+        color=color/(1.+color*.49);
+        color+=vec3(.017,.006,.028);
+        if(tint.g>1.22 && tint.b<.31)color+=vec3(.28,.109,.01);
+        if(ground)color+=vec3(.005,.012,.059);
+        if(!ground && tint.w<-.5) {
+          vec2 st=floor(v*vec2(86.,103.));
+          float grain=fract(sin(dot(st,vec2(41.31,16.3)))*4096.);
+          color*=.92+.1*grain;
+          float bands=smoothstep(.008,.025,abs(fract(pos.y*1.8)-.5));
+          color*=.77+bands*.23;
+        }
+        float fog=1.-exp(-.0017*dist*dist);
+        color=mix(color,vec3(.054,.042,.16)+theme*.082,fog);
+        gl_FragColor=vec4(color,1.);
+      }`,
+  })
+}
+
+export function buildDungeon(scene, g, tex) {
+  const opaque = [],
+    lights = [],
+    flames = [],
+    glowing = [],
+    spinners = [],
+    pickups = [],
+    burn = [],
+    meshes = []
+  const rand = random(g.seed + g.floor)
+  const aura = [0xbf5bff, 0xff691c, 0x38dfff, 0xff2047, 0xfc27c0][g.floor - 1]
+  const ambient = themes[g.floor - 1]
+  const add = (object, x, y, z) => {
+    scene.add(object)
+    object.position.set(x, y, z)
+    meshes.push(object)
+    return object
+  }
+  const stone = masonry(tex, g.floor)
+  const acid = { x: 0, y: 0.41, z: 0, color: [0.24, 1, 0.055], power: 0 }
+  const treasure = { x: 0, y: 0.4, z: 0, color: [1, 0.48, 0.03], power: 0 }
+  lights.push(acid, treasure)
+  const light = (x, y, z, color, power) => lights.push({ x, y, z, color, power })
+  function bake(geo, x, y, z, color, style = 0, u = 1, v = 1) {
+    const uv = geo.attributes.uv
+    const paint = new Float32Array(uv.count * 4)
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v)
+      paint.set([...color, style], i * 4)
+    }
+    geo.setAttribute('paint', new T.BufferAttribute(paint, 4))
+    geo.translate(x, y, z)
+    opaque.push(geo)
+  }
+  const rock = [0.9, 0.83, 1.03],
+    edge = [1.17, 1.05, 1.17],
+    dark = [0.47, 0.41, 0.59],
+    gold = [2.45, 1.23, 0.28]
+  function box(x, y, z, w, h, d, color = rock, solid = false, angle = 0) {
+    const geo = new T.BoxGeometry(w, h, d)
+    if (angle) geo.rotateY(angle)
+    bake(geo, x, y, z, color, solid ? -1 : 0, Math.max(w, d) / 3.45, h / 3.1)
+  }
+  function ring(x, y, z, r, h, color, n = 8) {
+    const geo = new T.CylinderGeometry(r, r, h, n).rotateY(pi / n)
+    bake(geo, x, y, z, color, -1)
+  }
+  function panel(map, x, y, z, w, h, tone = 0xffffff, rotation = 0) {
+    const material = new T.MeshBasicMaterial({
+      map,
+      color: tone,
+      side: T.DoubleSide,
+      transparent: true,
+      alphaTest: 0.05,
+      depthWrite: false,
+    })
+    const obj = add(new T.Mesh(new T.PlaneGeometry(w, h), material), x, y, z)
+    obj.rotation.y = rotation
+    return obj
+  }
+  function billboard(map, x, y, z, w, h, tone = 0xffffff) {
+    const obj = add(
+      new T.Sprite(
+        new T.SpriteMaterial({
+          map,
+          color: tone,
+          transparent: true,
+          depthWrite: false,
+          alphaTest: 0.025,
+          fog: true,
+        }),
+      ),
+      x,
+      y,
+      z,
+    )
+    obj.scale.set(w, h, 1)
+    return obj
+  }
+  function glow(x, y, z, size, tone, intensity = 0.68) {
+    const obj = billboard(tex.glow, x, y, z, size, size, tone)
+    obj.material.blending = T.AdditiveBlending
+    obj.material.opacity = intensity
+    obj.material.alphaTest = 0
+    obj.renderOrder = 2
+    glowing.push({ obj, intensity })
+    return obj
+  }
+  function prop(type, x, z, height, y = 0, tone = 0xffffff) {
+    const img = tex[type].image
+    const w = (height * img.width) / img.height
+    const sprite = billboard(tex[type], x, y + height / 2, z, w, height, tone)
+    if (type === 'crystal') {
+      light(x, y + 0.42, z, ambient, 2.2 * height)
+      glow(x, y + height * 0.44, z, 2.2 * height, aura, 0.46)
+    }
+    if (type === 'candles') {
+      light(x, y + height, z, warm, 1.9 * height)
+      glow(x, y + height * 0.82, z, 2 * height, 0xff7d17, 0.5)
+    }
+    return sprite
+  }
+  function shadow(x, z, size) {
+    const obj = panel(tex.shadow, x, 0.041, z, size, size * 0.55, 0x05010c)
+    obj.material.opacity = 0.9
+    obj.rotation.x = -pi / 2
+    obj.renderOrder = -2
+    return obj
+  }
+  function torch(x, y, z, scale = 1, cold = false) {
+    if (g.floor === 3 || g.floor === 5) cold = !cold
+    const shade = cold ? 0x38baff : 0xff7111
+    const metal = [0.16, 0.12, 0.18]
+    ring(x, y - 0.54 * scale, z, 0.093 * scale, 0.86 * scale, metal)
+    ring(x, y - 0.93 * scale, z, 0.122 * scale, 0.105 * scale, gold)
+    ring(x, y - 0.76 * scale, z, 0.114 * scale, 0.05 * scale, gold)
+    ring(x, y - 0.37 * scale, z, 0.139 * scale, 0.11 * scale, gold)
+    bake(
+      new T.CylinderGeometry(0.294 * scale, 0.12 * scale, 0.27 * scale, 8),
+      x,
+      y - 0.22 * scale,
+      z,
+      metal,
+      -1,
+    )
+    for (let j = 0; j < 6; j++) {
+      const a = (j * pi) / 3
+      const spike = new T.ConeGeometry(0.064 * scale, 0.34 * scale, 4)
+      bake(
+        spike,
+        x + Math.sin(a) * 0.294 * scale,
+        y + 0.091 * scale,
+        z + Math.cos(a) * 0.294 * scale,
+        metal,
+        -1,
+      )
+    }
+    ring(x, y - 0.17 * scale, z, 0.266 * scale, 0.047 * scale, gold)
+    ring(x, y - 0.087 * scale, z, 0.292 * scale, 0.117 * scale, metal)
+    ring(x, y - 0.02, z, 0.31 * scale, 0.036 * scale, gold)
+    const fire = billboard(
+      tex.fire[0],
+      x,
+      y + 0.41 * scale,
+      z,
+      0.69 * scale,
+      1.03 * scale,
+      cold ? 0x73eaff : 0xffffff,
+    )
+    flames.push({ fire, cold })
+    glow(x, y + 0.43 * scale, z, 3.5 * scale, shade, 0.53)
+    glow(x, y + 0.29 * scale, z, 1.25 * scale, cold ? 0x1e90ff : 0xff9b15, 0.35)
+    light(x, y + 0.32 * scale, z, cold ? blue : warm, 6.4 * scale)
+    burn.push({ x, y: y + 0.5 * scale, z, cold })
+  }
+  function pillar(x, z, r) {
+    // Broad stepped plinth and clustered shafts.
+    for (const [y, w, h, c] of [
+      [0.16, 1.57, 0.32, dark],
+      [0.39, 1.42, 0.17, edge],
+      [0.61, 1.26, 0.29, rock],
+      [0.84, 1.34, 0.16, edge],
+      [0.98, 1.1, 0.12, gold],
+      [4.5, 1.18, 0.12, gold],
+      [4.68, 1.32, 0.23, edge],
+      [4.94, 1.51, 0.3, rock],
+      [5.17, 1.67, 0.16, edge],
+      [6.6, 1.18, 2.76, rock],
+    ]) {
+      box(x, y, z, w * r, h, w * r, c, c === gold)
+    }
+    box(x, 2.73, z, r, 3.54, r, rock)
+    for (const s of [-1, 1])
+      for (const b of [-1, 1]) {
+        ring(x + s * 0.47 * r, 2.75, z + b * 0.47 * r, 0.148 * r, 3.5, edge)
+        for (const j of [1.12, 4.37]) ring(x + s * 0.47 * r, j, z + b * 0.47 * r, 0.175 * r, 0.13, gold)
+      }
+  }
+  // Each wedge has radial joints and a projecting bevel at the spring line.
+  function arch(x, y, z, inner, outer, depth, count, angle = 0, trim = false) {
+    for (let i = 0; i < count; i++) {
+      const geo = new T.BoxGeometry(1, 1, 1)
+      const p = geo.attributes.position
+      for (let k = 0; k < p.count; k++) {
+        const a = ((i + 0.5 - p.getX(k) * 0.978) * pi) / count
+        const r = p.getY(k) < 0 ? inner : outer
+        p.setXYZ(k, Math.cos(a) * r, Math.sin(a) * r, p.getZ(k) * depth)
+      }
+      geo.computeVertexNormals()
+      geo.rotateY(angle)
+      const v = rand() * 0.25 + 0.88
+      bake(geo, x, y, z, trim ? gold : [v, v * 0.93, v * 1.12], trim ? -1 : 0, 0.22, 0.18)
+    }
+  }
+  function banner(x, z, top, width, angle = 0) {
+    const h = width * 2.2
+    panel(tex.banner, x, top - h / 2, z, width, h, 0xffe5ec, angle)
+    box(x, top, z, width * 1.24, 0.082, 0.09, gold, true, angle)
+    for (const s of [-1, 1])
+      ring(
+        x + s * Math.cos(angle) * width * 0.62,
+        top,
+        z - s * Math.sin(angle) * width * 0.62,
+        0.105,
+        0.19,
+        gold,
+      )
+  }
+  function chain(x1, y1, x2, y2, z, sag) {
+    const n = Math.floor(Math.abs(x1 - x2) * 6)
+    for (let i = 0; i < n; i++) {
+      const k = i / n
+      const geo = new T.TorusGeometry(0.106, 0.027, 4, 8)
+      geo
+        .scale(1.28, 0.78, 1)
+        .rotateX(i % 2 ? 1.05 : 0)
+        .rotateZ(Math.atan((y2 - y1 - sag * pi * Math.cos(k * pi)) / (x2 - x1)))
+      bake(
+        geo,
+        x1 + k * (x2 - x1),
+        y1 + k * (y2 - y1) - sag * Math.sin(k * pi),
+        z,
+        [0.25, 0.19, 0.33],
+        -1,
+      )
+    }
+  }
+  // All traversable surfaces have matching walls, even in narrow bent passages.
+  for (const key in g.tiles) {
+    const [a, b] = key.split(',').map(Number),
+      x = a * TILE,
+      z = b * TILE
+    const gray = 0.84 + rand() * 0.15
+    bake(new T.PlaneGeometry(TILE, TILE).rotateX(-pi / 2), x, 0, z, [gray, gray, gray * 1.06], 1, 1, 1)
+    box(x, 7.95, z, TILE, 0.1, TILE, dark)
+    for (const [i, [dx, dz]] of dirs.entries()) {
+      if (g.tiles[id(a + dx, b + dz)]) continue
+      const px = x + dx * (TILE / 2 + 0.13),
+        pz = z + dz * (TILE / 2 + 0.13)
+      const ang = dx ? pi / 2 : 0
+      box(px, 4, pz, TILE + 0.01, 8, 0.26, rock, false, ang)
+      for (const [y, h, w, c] of [
+        [0.22, 0.44, 0.56, dark],
+        [0.5, 0.1, 0.64, edge],
+        [4.95, 0.26, 0.54, edge],
+        [5.2, 0.22, 0.63, dark],
+      ])
+        box(px, y, pz, TILE, h, w, c, true, ang)
+      if (Math.abs(a) <= 2 && b >= -4) continue
+      const xx = px - dx * 0.59,
+        zz = pz - dz * 0.59
+      if ((a + b + i * 3) % 6 === 0) torch(xx, 2.1, zz, 0.78)
+      else if (rand() < 0.09) banner(xx, 4.9, zz, 1.28, (-i * pi) / 2)
+      else if (rand() < 0.19) prop(rand() < 0.5 ? 'bones' : 'candles', xx, zz, 0.52, 0, 0xd4beff)
+    }
+  }
+
+  for (const s of [-1, 1]) {
+    pillar(4.5 * s, -6.16, 1.08)
+    pillar(4.5 * s, -11.43, 1)
+    pillar(4.5 * s, 2.57, 1.05)
+    torch(4.5 * s, 2.03, -5.27, 1.14)
+    torch(4.5 * s, 2.3, 1.81, 0.85)
+    banner(s * 3.26, -10.02, 6.26, 1.5)
+    banner(s * 6.72, -4.08, 5.15, 1.68, pi / 2)
+    arch(4.5 * s, 4.98, -8.79, 1.97, 2.62, 0.9, 13, pi / 2)
+    arch(4.5 * s, 4.6, -1.8, 3.65, 4.37, 1, 19, pi / 2)
+    // Gold-banded columns frame the exit.
+    for (const [y, r, h, c] of [
+      [0.62, 0.51, 1.24, dark],
+      [1.22, 0.52, 0.18, edge],
+      [1.41, 0.39, 0.14, gold],
+      [2.28, 0.31, 1.67, edge],
+      [3.14, 0.42, 0.14, gold],
+      [3.26, 0.49, 0.18, rock],
+    ])
+      ring(2.02 * s, y, -12.06, r, h, c)
+    torch(s * 2.06, 1.45, -11.48, 0.9, true)
+    prop('crystal', s * 3.64, -5.05, s === 1 ? 1.32 : 1.22)
+    prop('crystal', s * 5.39, -6.16, 1.35)
+    prop('crystal', s * 2.94, -11.19, 0.86)
+    prop('candles', s * 3.33, -4.8, 0.49)
+    prop('candles', s * 1.75, -10.5, 0.62)
+    prop('bones', s * 2.74, -4.28, 0.39, 0, 0xb5a2d9)
+    prop('bones', s * 5.47, -9.17, 0.49, 0, 0xb5a2d9)
+    torch(s * 6.36, 2.6, -9.42, 0.82)
+    chain(s * 4.48, 5.46, s * 0.02, 6.88, -10.48, 1.48)
+    chain(s * 4.5, 5.65, s * 1.9, 7.73, -7.6, 1.6)
+  }
+  arch(0, 4.67, -6.16, 3.87, 4.49, 1.14, 21)
+  arch(0, 4.67, -6.16, 3.79, 3.89, 1.19, 21, 0, true)
+  arch(0, 3.29, -12.07, 1.72, 2.36, 0.95, 15)
+  arch(0, 3.29, -12.07, 1.65, 1.76, 1, 15, 0, true)
+  for (let i = 0; i < 3; i++)
+    box(0, 0.095 + i * 0.17, -11.75 - i * 0.29, 4.55 - i * 0.42, 0.19, 1.63 - i * 0.31, edge)
+  box(0, 2.1, -12.35, 3.4, 3.2, 0.22, dark, true)
+  const gate = add(new T.Mesh(new T.CircleGeometry(1.7, 64), vortex(g.floor)), 0, 2.78, -12.18)
+  gate.scale.y = 1.26
+  const sigil = panel(tex.seal, 0, 2.79, -12.14, 3.23, 3.23, 0xffcbff)
+  sigil.material.opacity = g.boss ? 0.32 : 0.87
+  sigil.material.blending = T.AdditiveBlending
+  spinners.push(sigil)
+  glow(0, 2.8, -11.95, 8.2, aura, 0.34)
+  light(0, 2, -10.85, g.floor === 1 ? violet : ambient, 21)
+  const circle = panel(tex.seal, 0, 0.025, -5.6, 5.32, 5.32, aura)
+  circle.rotation.x = -pi / 2
+  circle.material.blending = T.AdditiveBlending
+  circle.material.opacity = 0.6
+  circle.renderOrder = -1
+  light(0, 0.56, -5.6, themes[g.floor - 1], 4.4)
+  for (const room of g.rooms.slice(1)) {
+    const x = room.x * TILE,
+      z = room.z * TILE
+    const px = (room.w + 0.24) * TILE,
+      pz = (room.d + 0.23) * TILE
+    for (const s of [-1, 1]) {
+      pillar(x + px * s, z - pz, 0.78)
+      torch(x + (px - 0.54) * s, 2.1, z - pz + 0.55, 0.94)
+      prop('crystal', x + px * s, z + pz, 1.24)
+      prop('candles', x + (px - 1.28) * s, z - pz, 0.68)
+    }
+    const shrine = room === g.rooms[1]
+    if (shrine) {
+      arch(x, 3.54, z - pz, 2.53, 3.2, 0.84, 17)
+      for (const s of [-1, 1]) {
+        banner(x + 2.75 * s, z - pz + 0.1, 5.54, 1.51)
+        prop('crystal', x + s * 1.95, z - pz, 1.78)
+        prop('bones', x + s * 1.62, z - pz + 0.84, 0.45, 0, 0xcbb6e5)
+        prop('candles', x + s * 1.18, z - pz + 0.84, 0.66)
+      }
+      const star = panel(tex.seal, x, 3.14, z - pz + 0.01, 4.89, 4.89, aura)
+      star.material.blending = T.AdditiveBlending
+      spinners.push(star)
+      glow(x, 2.85, z - pz + 0.14, 9, aura, 0.58)
+      light(x, 3, z - pz + 1, ambient, 17)
+    }
+    const mark = panel(tex.seal, x, 0.022, z, shrine ? 7 : 4, shrine ? 7 : 4, aura)
+    mark.rotation.x = -pi / 2
+    mark.material.opacity = 0.53
+    light(x, 2, z, themes[g.floor - 1], 7)
+  }
+  for (const item of g.loot) {
+    const x = item.x * TILE,
+      z = item.z * TILE,
+      box = item.type === 'chest',
+      key = item.type === 'key'
+    const sprite = prop(item.type, x, z, box ? 1.05 : key ? 1.18 : 0.73, box ? 0 : 0.67)
+    const shine = glow(x, 0.6, z, box ? 2.68 : 2.14, item.type === 'potion' ? 0xff164b : 0xffad12, 0.38)
+    pickups.push({ sprite, shine, shade: shadow(x, z, box ? 1.72 : 1.16), item, y: sprite.position.y })
+  }
+  add(new T.Mesh(mergeGeometries(opaque), stone), 0, 0, 0)
+  for (const geo of opaque) geo.dispose()
+  return {
+    pickups,
+    burn,
+    update(t, cam) {
+      const u = stone.uniforms
+      u.time.value = t
+      const slime = g.units.find(
+        (u) => u.type === 'slime' && Math.hypot(u.x * TILE - cam.x, u.z * TILE - cam.z) < 9,
+      )
+      const chest = g.loot.find(
+        (u) => u.type === 'chest' && Math.hypot(u.x * TILE - cam.x, u.z * TILE - cam.z) < 9,
+      )
+      for (const [l, item] of [
+        [acid, slime],
+        [treasure, chest],
+      ]) {
+        l.power = item ? 2.14 : 0
+        if (item) {
+          l.x = item.x * TILE
+          l.z = item.z * TILE + 0.18
+        }
+      }
+      for (const a of lights) a.d = !a.power ? 1e5 : (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2
+      lights.sort((a, b) => a.d / Math.sqrt(a.power + 0.01) - b.d / Math.sqrt(b.power + 0.01))
+      for (let i = 0; i < u.lights.value.length; i++) {
+        const l = lights[i]
+        u.lights.value[i].set(l.x, l.y, l.z, l.power)
+        u.colors.value[i].set(...l.color)
+      }
+      gate.material.uniforms.time.value = t
+      gate.material.uniforms.open.value = Number(g.key)
+      for (const [i, { fire, cold }] of flames.entries()) {
+        fire.material.map = (cold ? tex.blueFire : tex.fire)[(Math.floor(t * 12) + i * 4) % 9]
+      }
+      for (const [i, { obj, intensity }] of glowing.entries())
+        obj.material.opacity = intensity * (1 + 0.085 * Math.sin(t * 5 + i))
+      for (const obj of spinners) obj.rotation.z = t * 0.16
+      for (const { sprite, shine, shade, item, y } of pickups) {
+        sprite.visible = shine.visible = shade.visible = g.loot.includes(item)
+        if (item.type !== 'chest') sprite.position.y = y + Math.sin(t * 2.8) * 0.09
+      }
+    },
+    dispose() {
+      for (const mesh of meshes) {
+        scene.remove(mesh)
+        if (!mesh.isSprite) mesh.geometry.dispose()
+        mesh.material.dispose()
+      }
+    },
+  }
+}
