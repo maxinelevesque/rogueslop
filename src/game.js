@@ -23,7 +23,7 @@ export const monsters = {
   eye: { name: 'Void Eye', hp: 16, power: 4, xp: 8 },
 }
 export const gifts = [
-  ['sword', 'Whetstone', 'Deal 2 more damage with every sword strike.'],
+  ['sword', 'Whetstone', 'Deal 2 more damage with every melee strike.'],
   ['bolt', 'Black Star', 'Spells deal 3 more damage. Gain 3 max mana.'],
   ['potion', 'Vital Blood', 'Gain 8 max health and heal 16 HP.'],
 ]
@@ -54,6 +54,7 @@ export function newGame(seed = Math.floor(Math.random() * 4294967296), identity)
   }
   provision(g)
   makeFloor(g)
+  log(g, 'Tap your portrait to choose a ring.', 'ice')
   return g
 }
 function makeFloor(g) {
@@ -120,9 +121,10 @@ function attack(g, u, bolt, fx) {
   const s = stats(g)
   const crit = lootDice(g, g.turn, u.uid, 99)() * 100 < s.crit
   const bonus = u.frozen ? s.shatter : 0
-  const resist = bolt ? (u.elite === 'Hexproof' ? 3 : 0) : (u.elite === 'Ironclad' ? 2 : 0)
+  const resist = bolt ? (u.elite === 'Hexproof' ? 3 : 0) : u.elite === 'Ironclad' ? 2 : 0
   const damage = Math.max(1, (bolt ? s.magic : s.power) + bonus - resist)
-  if (crit || bonus) log(g, (crit ? 'Critical hit! ' : '') + (bonus ? 'Shatter +' + bonus + '!' : ''), 'ice')
+  if (crit || bonus)
+    log(g, (crit ? 'Critical hit! ' : '') + (bonus ? 'Shatter +' + bonus + '!' : ''), 'ice')
   hurt(g, u, crit ? damage * 2 : damage, fx, crit)
 }
 
@@ -249,7 +251,11 @@ function enemyTurn(g, fx) {
     }
     if (dist <= 1 || (u.type === 'eye' && dist <= 3.1 && clear(g, u, g) && g.turn % 2 === 0)) {
       const dmg = monsters[u.type].power + Math.floor((g.floor - 1) / 2) + (u.boss ? 2 : 0)
-      takeDamage(g, Math.max(1, Math.round(dmg * (1 - s.armor / 100))), fx, u)
+      // Keep fractions between hits so even 5% armor matters against slimes.
+      // Use integer hundredths so a save and reload never change the outcome.
+      const guard = (g.armorRemainder ?? 0) + dmg * s.armor
+      g.armorRemainder = guard % 100
+      takeDamage(g, dmg - Math.floor(guard / 100), fx, u)
       if (!g.hp) return
       if (u.elite === 'Hollow' && g.mp) {
         g.mp = Math.max(0, g.mp - 2)

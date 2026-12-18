@@ -2,7 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { newGame, act, choose } from '../src/game.js'
 import { saveBook } from '../src/saves.js'
-import { award, lootDice, describe, slots, houses, stats, manage, swap, price, points } from '../src/equipment.js'
+import {
+  award,
+  lootDice,
+  describe,
+  slots,
+  houses,
+  stats,
+  manage,
+  swap,
+  price,
+  points,
+} from '../src/equipment.js'
 
 function grant(g, slot, house, minTier = 0) {
   return award(g, () => 0, { slot, house, minTier })
@@ -86,8 +97,11 @@ test('old runs gain gear and unspent points, reloads retain equipment once and p
   for (const key of ['gear', 'worn', 'talents', 'supplies', 'barrier', 'nextItem']) delete saved[key]
   Object.assign(saved, { power: 14, level: 4, gold: 50 })
   const store = {
-    get: (key) => key === 'slots' ? [structuredClone(saved)] : null,
-    set: (_, slots) => { saved = structuredClone(slots[0]); return true },
+    get: (key) => (key === 'slots' ? [structuredClone(saved)] : null),
+    set: (_, slots) => {
+      saved = structuredClone(slots[0])
+      return true
+    },
   }
   const book = saveBook(store)
   const g = book.load(0)
@@ -140,7 +154,7 @@ test('guaranteed armor, treasure and elite drops survive replay without rerollin
 
 test('armor, barriers, retaliation and kill rewards resolve in order, even on a fatal hit', () => {
   const g = newGame(38)
-  for (const slot of ['ring','boots','armor']) manage(g, 'equip', grant(g, slot, 'thorn').id)
+  for (const slot of ['ring', 'boots', 'armor']) manage(g, 'equip', grant(g, slot, 'thorn').id)
   manage(g, 'equip', grant(g, 'amulet', 'ember').id)
   g.units = [{ ...g.units[0], type: 'eye', hp: 3, z: -1 }]
   g.hp = 10
@@ -158,9 +172,22 @@ test('armor, barriers, retaliation and kill rewards resolve in order, even on a 
   assert.equal(g.units[0].hp, 3)
 })
 
+test('small armor bonuses protect against repeated small hits across saves', () => {
+  let g = newGame(12)
+  g.level = 2
+  manage(g, 'learn', 'warden')
+  g.units = [{ ...g.units[0], z: -1 }]
+  for (let i = 0; i < 10; i++) {
+    act(g, 'wait')
+    g = JSON.parse(JSON.stringify(g))
+  }
+  assert.equal(g.hp, 11) // 5% of twenty damage prevented
+  assert.equal(g.armorRemainder, 0)
+})
+
 test('consumables spend a turn only when used and bombs leave distant units alone', () => {
   const g = newGame(19)
-  const far = g.units.filter((u) => Math.hypot(u.x,u.z) > 3.5)
+  const far = g.units.filter((u) => Math.hypot(u.x, u.z) > 3.5)
   const health = far.map((u) => u.hp)
   act(g, 'ether')
   assert.equal(g.turn, 0)
@@ -170,7 +197,10 @@ test('consumables spend a turn only when used and bombs leave distant units alon
   assert.equal(g.supplies.ether, 0)
   act(g, 'bomb')
   assert.equal(g.kills, 2)
-  assert.deepEqual(far.map((u) => u.hp), health)
+  assert.deepEqual(
+    far.map((u) => u.hp),
+    health,
+  )
   assert.equal(g.supplies.bomb, 0)
   g.units = []
   g.supplies.bomb = 1
@@ -182,7 +212,7 @@ test('consumables spend a turn only when used and bombs leave distant units alon
 test('frozen foes take bonus damage from both direct and bump attacks, with mastery extending Nova', () => {
   const g = newGame(77, { role: 'Arcanist' })
   g.level = 4
-  for (let i=0; i<3; i++) manage(g, 'learn', 'mystic')
+  for (let i = 0; i < 3; i++) manage(g, 'learn', 'mystic')
   const u = g.units[0]
   Object.assign(u, { hp: 100, z: -1 })
   g.units = [u]
@@ -194,4 +224,34 @@ test('frozen foes take bonus damage from both direct and bump attacks, with mast
   act(g, 'bolt')
   assert.equal(u.hp, 61)
   assert.equal(u.frozen, 1)
+})
+
+test('critical rolls are stable on reload and power applies to every strike', () => {
+  const g = newGame(43, { role: 'Reaver' })
+  manage(g, 'equip', 2)
+  g.units = [{ ...g.units[0], hp: 2000, frozen: 100 }]
+  const saved = structuredClone(g)
+  const hits = (run) =>
+    Array.from({ length: 60 }, () => act(run, 'strike').find((e) => e.kind === 'hit').amount)
+  const first = hits(g)
+  assert.deepEqual(hits(saved), first)
+  assert.deepEqual(new Set(first), new Set([9, 18]))
+})
+
+test('the three elite defenses reward switching between physical attacks and magic', () => {
+  const g = newGame(144)
+  const u = { ...g.units[0], hp: 100, z: -1, frozen: 4 }
+  g.units = [u]
+  u.elite = 'Ironclad'
+  act(g, 'strike')
+  act(g, 'bolt')
+  assert.equal(u.hp, 87)
+  u.elite = 'Hexproof'
+  act(g, 'strike')
+  act(g, 'bolt')
+  assert.equal(u.hp, 75)
+  u.elite = 'Hollow'
+  g.mp = 8
+  act(g, 'wait')
+  assert.equal(g.mp, 9)
 })

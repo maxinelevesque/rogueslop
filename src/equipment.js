@@ -3,22 +3,37 @@
 import { random } from './generate.js'
 
 export const slots = {
-  weapon: 'Weapon', helm: 'Head', armor: 'Body', boots: 'Feet', ring: 'Ring', amulet: 'Neck',
+  weapon: 'Weapon',
+  helm: 'Head',
+  armor: 'Body',
+  boots: 'Feet',
+  ring: 'Ring',
+  amulet: 'Neck',
 }
 export const rarities = ['Common', 'Enchanted', 'Rare', 'Mythic']
 export const quality = ['#d1c9e2', '#6cd7ff', '#da98ff', '#ffbe54']
 export const attributes = {
-  power: 'Melee', magic: 'Magic', maxHp: 'Max HP', maxMp: 'Max MP',
-  armor: 'Armor', crit: 'Critical chance', thorns: 'Retaliation', shatter: 'vs frozen',
-  leech: 'HP per kill', siphon: 'MP per kill', bonus: 'Gold per kill',
-  medicine: 'Potion healing', warding: 'Rune resist', freeze: 'Freeze turns',
+  power: 'Melee',
+  magic: 'Magic',
+  maxHp: 'Max HP',
+  maxMp: 'Max MP',
+  armor: 'Armor',
+  crit: 'Critical chance',
+  thorns: 'Retaliation',
+  shatter: 'vs frozen',
+  leech: 'HP per kill',
+  siphon: 'MP per kill',
+  bonus: 'Gold per kill',
+  medicine: 'Potion healing',
+  warding: 'Rune resist',
+  freeze: 'Freeze turns',
 }
 export const explanation = {
   power: 'Damage with strikes and bump attacks.',
   magic: 'Void Bolt damage. Nova deals 5 less.',
   maxHp: 'A larger life pool. Heal to fill it.',
   maxMp: 'A larger mana pool. Rest to fill it.',
-  armor: 'Reduces enemy damage by up to 60%.',
+  armor: 'Reduces incoming hits, up to 60%. Fractions carry over.',
   crit: 'Chance for double melee or bolt damage, up to 60%.',
   thorns: 'Damage returned to attackers on surviving a hit.',
   shatter: 'Extra melee and bolt damage to frozen foes.',
@@ -34,7 +49,9 @@ export const amount = (key, n) => (n > 0 ? '+' : '') + n + (['armor', 'crit'].in
 // Each house has six distinct pieces. The first attribute is the one a smith improves.
 export const houses = {
   ember: {
-    name: 'Emberguard', color: '#ff7849', shade: '#992d3e',
+    name: 'Emberguard',
+    color: '#ff7849',
+    shade: '#992d3e',
     lore: 'Tempered in the breath of a buried sun.',
     pieces: {
       weapon: ['Sunspike', 'power', 2],
@@ -44,10 +61,15 @@ export const houses = {
       ring: ['Duelist’s Seal', 'power', 1],
       amulet: ['Phoenix Heart', 'leech', 1],
     },
-    sets: [[2, { crit: 10 }], [4, { power: 2, leech: 1 }]],
+    sets: [
+      [2, { crit: 10 }],
+      [4, { power: 2, leech: 1 }],
+    ],
   },
   moon: {
-    name: 'Moonveil', color: '#75e6ff', shade: '#4453c4',
+    name: 'Moonveil',
+    color: '#75e6ff',
+    shade: '#4453c4',
     lore: 'The drowned astronomers wore these to see in dreams.',
     pieces: {
       weapon: ['Astral Spire', 'magic', 2],
@@ -57,10 +79,15 @@ export const houses = {
       ring: ['Star Signet', 'magic', 1],
       amulet: ['Winter Tear', 'shatter', 3],
     },
-    sets: [[2, { siphon: 1 }], [4, { magic: 2, freeze: 1 }]],
+    sets: [
+      [2, { siphon: 1 }],
+      [4, { magic: 2, freeze: 1 }],
+    ],
   },
   thorn: {
-    name: 'Briarheart', color: '#77f0a1', shade: '#187865',
+    name: 'Briarheart',
+    color: '#77f0a1',
+    shade: '#187865',
     lore: 'Roots still stir beneath the hammered gold.',
     pieces: {
       weapon: ['Briar Fang', 'crit', 10],
@@ -70,7 +97,10 @@ export const houses = {
       ring: ['Nettle Band', 'thorns', 1],
       amulet: ['Seed of Life', 'maxHp', 6],
     },
-    sets: [[2, { maxHp: 5 }], [4, { armor: 10, thorns: 2 }]],
+    sets: [
+      [2, { maxHp: 5 }],
+      [4, { armor: 10, thorns: 2 }],
+    ],
   },
 }
 const heirlooms = {
@@ -79,9 +109,18 @@ const heirlooms = {
   Reaver: ['Twin Embers', 'ember', 'leech', 1],
 }
 const affixes = {
-  crit: ['Keen', 6], power: ['Brutal', 1], magic: ['Astral', 1], maxHp: ['Stout', 3],
-  maxMp: ['Deep', 2], thorns: ['Barbed', 1], armor: ['Stalwart', 5], leech: ['Hungry', 1],
-  shatter: ['Glacial', 2], bonus: ['Gilded', 2], siphon: ['Hollow', 1], medicine: ['Blessed', 4],
+  crit: ['Keen', 6],
+  power: ['Brutal', 1],
+  magic: ['Astral', 1],
+  maxHp: ['Stout', 3],
+  maxMp: ['Deep', 2],
+  thorns: ['Barbed', 1],
+  armor: ['Stalwart', 5],
+  leech: ['Hungry', 1],
+  shatter: ['Glacial', 2],
+  bonus: ['Gilded', 2],
+  siphon: ['Hollow', 1],
+  medicine: ['Blessed', 4],
 }
 const growth = { crit: 3, armor: 4, maxHp: 2, maxMp: 2, medicine: 2 }
 export const talents = {
@@ -90,11 +129,13 @@ export const talents = {
   warden: { name: 'Warden', perk: { armor: 5 }, mastery: { thorns: 2 }, icon: 'knight' },
   alchemist: { name: 'Alchemist', perk: { medicine: 4 }, mastery: { leech: 2 }, icon: 'potion' },
 }
-export const points = (g) => g.level - 1 - Object.values(g.talents).reduce((sum, rank) => sum + rank, 0)
-export const remaining = (g) => g.gear.filter((item) => item.fresh).length
+export const points = (g) =>
+  Math.min(g.level - 1, Object.keys(talents).length * 3) -
+  Object.values(g.talents).reduce((sum, rank) => sum + rank, 0)
+export const newGearCount = (g) => g.gear.filter((item) => item.fresh).length
 export const worn = (g, slot) => g.gear.find((i) => i.id === g.worn[slot])
 export const price = (item) => 8 + item.tier * 5 + item.rank * 6
-export const cost = (item) => item.rank >= 2 ? 0 : 20 + item.rank * 20
+export const cost = (item) => (item.rank >= 2 ? 0 : 20 + item.rank * 20)
 export function describe(item) {
   const family = houses[item.house]
   const [base, key, value] = item.heirloom
@@ -118,8 +159,8 @@ export function provision(g) {
   return Object.assign(g, {
     gear: [
       { ...initial(1, 'weapon', house), heirloom: role, pinned: true },
-      initial(2, 'ring', house),
-      initial(3, 'ring', other),
+      { ...initial(2, 'ring', house), fresh: true },
+      { ...initial(3, 'ring', other), fresh: true },
     ],
     worn: { weapon: 1 },
     nextItem: 4,
@@ -132,7 +173,11 @@ export function provision(g) {
 // Loot has an independent stream keyed to the source. Opening a chest early,
 // or reloading before a kill, cannot reroll it or disturb the dungeon layout.
 export function lootDice(g, x, z, salt) {
-  let seed = g.seed ^ Math.imul(g.floor, 0x9e3779b1) ^ Math.imul(x + 73 * z, 0x85ebca6b) ^ Math.imul(salt, 0x27d4eb2d)
+  let seed =
+    g.seed ^
+    Math.imul(g.floor, 0x9e3779b1) ^
+    Math.imul(x + 73 * z, 0x85ebca6b) ^
+    Math.imul(salt, 0x27d4eb2d)
   seed = Math.imul(seed ^ (seed >>> 16), 0x7feb352d)
   return random(seed ^ (seed >>> 15))
 }
@@ -176,7 +221,8 @@ export function stats(g, equipment = g.worn) {
   return result
 }
 export const swap = (g, item) => ({
-  ...g.worn, [item.slot]: g.worn[item.slot] === item.id ? undefined : item.id,
+  ...g.worn,
+  [item.slot]: g.worn[item.slot] === item.id ? undefined : item.id,
 })
 
 // All inventory mutations are turn-free. Consuming supplies goes through act()
