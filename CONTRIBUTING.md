@@ -26,6 +26,7 @@ Use `git add -p` for tracked changes and add new files by name. Check `git diff 
 npm run check
 git diff --check origin/main...HEAD
 git push -u origin HEAD
+npm run verify:pr
 ```
 
 Open a PR against `main` with a descriptive title in the same style as a commit subject. Use a draft while the change is incomplete. Include a reproduction or a short playtest path when behavior changes.
@@ -35,7 +36,13 @@ Open a PR against `main` with a descriptive title in the same style as a commit 
 - For visual changes, try keyboard and touch input, both cameras, portrait and landscape. Note whether you tested on hardware or with emulation.
 - For hosting changes, check the allowlist and loopback binding. Deployment is a separate, deliberate step.
 
-The **Test and build** job runs the simulations, builds both distributions, checks embedded offline assets and validates the hosting scripts. It runs on PRs targeting `main` and on pushes to `main`. Resolve review threads and get a green check on the current base. A solo maintainer can merge without another approval.
+### Required check
+
+After each push, run `npm run verify:pr` from a clean branch using Node 22 or newer and an authenticated GitHub CLI with permission to post commit statuses. Only run reviewed code on a trusted machine. The script verifies that HEAD matches the GitHub branch, exports that exact commit to a temporary directory and installs the locked dependencies. It runs the simulations, builds both distributions, checks offline assets and validates the hosting scripts. GitHub receives the **Local test and build** result for that SHA. The console keeps the full log.
+
+A new push needs a fresh result. If `main` advances, update the branch, push and verify again. Resolve review threads before merging. A solo maintainer can merge without another approval.
+
+The hosted **Test and build** job is available on demand through GitHub Actions once the workflow lands on the default branch. To switch to hosted CI, restore the `pull_request` and `push` triggers for `main` in the workflow. Confirm a successful PR run before replacing **Local test and build** in the main ruleset with **Test and build** from GitHub Actions.
 
 ## Merge and release
 
