@@ -8,7 +8,7 @@ Use Node 22 or newer. Run `npm ci`, then `npm run dev` and open [the local game]
 
 `npm test` runs the game simulations. `npm run build` produces a static site in `dist/` and a self-contained `dist/Rogueslop.html`. Open that file directly in a browser for offline play, or serve the directory over HTTP or HTTPS. Save data stays local to the browser and origin.
 
-For branch names, commits, checks and pull requests, see [Contributing](CONTRIBUTING.md). Run `npm run check` before opening a PR.
+For branch names, commits, checks and pull requests, see [Contributing](CONTRIBUTING.md). Run `npm run check` and then `npm run test:browser` with Chrome installed. GitHub Actions checks PRs and pushes to `main` without deploying.
 
 ## Private hosting on macOS
 

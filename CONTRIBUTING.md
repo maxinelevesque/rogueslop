@@ -25,8 +25,8 @@ Use `git add -p` for tracked changes and add new files by name. Check `git diff 
 ```sh
 npm run check
 git diff --check origin/main...HEAD
+npm run test:browser
 git push -u origin HEAD
-npm run verify:pr
 ```
 
 Open a PR against `main` with a descriptive title in the same style as a commit subject. Use a draft while the change is incomplete. Include a reproduction or a short playtest path when behavior changes.
@@ -36,13 +36,19 @@ Open a PR against `main` with a descriptive title in the same style as a commit 
 - For visual changes, try keyboard and touch input, both cameras, portrait and landscape. Note whether you tested on hardware or with emulation.
 - For hosting changes, check the allowlist and loopback binding. Deployment is a separate, deliberate step.
 
-### Required check
+### Continuous integration
 
-After each push, run `npm run verify:pr` from a clean branch using Node 22 or newer and an authenticated GitHub CLI with permission to post commit statuses. Only run reviewed code on a trusted machine. The script verifies that HEAD matches the GitHub branch, exports that exact commit to a temporary directory and installs the locked dependencies. It runs the simulations, builds both distributions, checks offline assets and validates the hosting scripts. GitHub receives the **Local test and build** result for that SHA. The console keeps the full log.
+**Rogueslop CI** runs on pull requests to `main`, pushes to `main` and manual dispatch. Its **Test and build** job uses Node 22, the lockfile and a pinned Chromium headless shell. It checks the hosting scripts, runs the simulations, builds the web and standalone editions and tests both in a browser. The job has read-only access, needs no deployment credentials and leaves the live game alone.
 
-A new push needs a fresh result. If `main` advances, update the branch, push and verify again. Resolve review threads before merging. A solo maintainer can merge without another approval.
+Run `npm run check` before `npm run test:browser` to test a fresh build locally. The browser test uses installed Google Chrome by default. To match CI, run `./node_modules/.bin/playwright-core install --only-shell chromium` and then `ROGUESLOP_CHROMIUM=bundled npm run test:browser`. The test starts the production handler on a temporary loopback port and uses a disposable profile.
 
-The hosted **Test and build** job is available on demand through GitHub Actions once the workflow lands on the default branch. To switch to hosted CI, restore the `pull_request` and `push` triggers for `main` in the workflow. Confirm a successful PR run before replacing **Local test and build** in the main ruleset with **Test and build** from GitHub Actions.
+Resolve open review threads and check the required result for the latest commit before merging. If `main` advances, update the branch and push again. A solo maintainer can merge without another approval.
+
+### When hosted runners are unavailable
+
+If the main ruleset requires **Local test and build**, run `npm run verify:pr` after each push. This needs a clean checkout, a browser as above and an authenticated GitHub CLI with permission to post commit statuses. Only run reviewed code on a trusted machine. The script checks that HEAD matches the GitHub branch, tests a clean archive and publishes the result for that exact SHA. The local status is distinct from the GitHub Actions job.
+
+Use the hosted **Test and build** requirement from GitHub Actions once a PR has completed that job successfully. A local result cannot satisfy the hosted requirement.
 
 ## Merge and release
 

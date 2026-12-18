@@ -4,7 +4,7 @@
 
 ## How I checked it
 
-<!-- Run npm run verify:pr on the pushed commit and summarize any manual checks. For a gameplay bug, give the seed, floor and steps. For UI changes, list the screen sizes and controls you tried. -->
+<!-- Summarize CI and any manual checks. If GitHub requires the local fallback, run npm run verify:pr on the pushed commit. For a gameplay bug, give the seed, floor and steps. For UI changes, list the screen sizes and controls you tried. -->
 
 ## Impact
 
