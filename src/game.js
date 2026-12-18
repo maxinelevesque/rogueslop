@@ -1,4 +1,5 @@
 import { adventurer, classes } from './saves.js'
+import { provision, stats, award, describe, lootDice } from './equipment.js'
 import { generate, chambers, id, roomAt } from './generate.js'
 export { id, random } from './generate.js'
 // One tile is one move. Orientation is independent of the turn clock.
@@ -51,6 +52,7 @@ export function newGame(seed = Math.floor(Math.random() * 4294967296), identity)
     status: 'play',
     relics: [0, 0, 0],
   }
+  provision(g)
   makeFloor(g)
   return g
 }

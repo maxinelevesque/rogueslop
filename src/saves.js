@@ -1,3 +1,5 @@
+import { provision } from './equipment.js'
+
 // Keep the whole ledger in one atomic localStorage write. A failed write leaves
 // the last good save on disk and the new run available in this tab.
 export const classes = [
@@ -58,7 +60,7 @@ export function saveBook(store = storage) {
   const slots = Array.from({ length: 3 }, (_, i) => {
     const run = saved?.[i] || (!saved && !i ? store.get('run') : null)
     if (!valid(run)) return null
-    return { ...run, hero: adventurer(run.hero) }
+    return provision({ ...run, hero: adventurer(run.hero) })
   })
   return {
     slots,
