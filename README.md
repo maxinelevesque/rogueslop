@@ -8,6 +8,14 @@ Use Node 22 or newer. Run `npm ci`, then `npm run dev` and open [the local game]
 
 `npm test` runs the game simulations. `npm run build` produces a static site in `dist/` and a self-contained `dist/Rogueslop.html`. Open that file directly in a browser for offline play, or serve the directory over HTTP or HTTPS. Save data stays local to the browser and origin.
 
+## Private hosting on macOS
+
+The live copy uses a per-user LaunchAgent and a private Tailscale Serve HTTPS route. It needs the Mac awake, the hosting user logged in and Tailscale connected. Run `tailscale serve status` for the address. The game uses port 10443.
+
+After rebuilding, run `sh hosting/install.sh` from the project root to update the dedicated copy in `~/Library/Application Support/Rogueslop`. The server listens on loopback port 17383 and serves an allowlist of production files. A code change to the server itself also needs `launchctl kickstart -k gui/$(id -u)/net.rogueslop.undercrypt`. Ordinary game updates require only a browser refresh.
+
+For a new installation, add the private route once with `tailscale serve --bg --https=10443 http://127.0.0.1:17383` after checking that the port is free. To remove only this route, use `tailscale serve --https=10443 off`. To disable and unload the local host, use `launchctl disable gui/$(id -u)/net.rogueslop.undercrypt` and `launchctl bootout gui/$(id -u)/net.rogueslop.undercrypt`.
+
 ## Survive the crypt
 
 Follow either side passage to the north vault, grab the golden key, then walk onto the round portal in the entry hall. On floor five, defeat the Last Iris. Explore for treasure and level up to choose permanent bonuses for the current run.
