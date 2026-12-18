@@ -1,3 +1,4 @@
+import { roomAt, chambers } from './generate.js'
 import { act, choose, newGame, floors, gifts, dirs, distance } from './game.js'
 import { drawMap } from './map.js'
 import { createView } from './view.js'
@@ -23,6 +24,7 @@ const g = storage.get('run') || newGame()
 const options = {
   sound: true,
   music: false,
+  autoHide: true,
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   ...storage.get('settings'),
 }
@@ -95,6 +97,41 @@ const messages = (n) =>
     .slice(-n)
     .map((m) => '<div class="' + m.tone + '">' + m.text + '</div>')
     .join('')
+
+// Turning and moving without a new event shouldn't bring back old notices.
+const timers = new Map()
+let displayedFloor,
+  latestMessage,
+  visibleMessages = 0
+function revealFor(element, duration) {
+  clearTimeout(timers.get(element))
+  element.classList.remove('quiet')
+  if (options.autoHide) {
+    timers.set(
+      element,
+      setTimeout(() => element.classList.add('quiet'), duration),
+    )
+  }
+}
+function notices(reset = false) {
+  if (reset || displayedFloor !== g.floor) {
+    visibleMessages = 0
+    displayedFloor = g.floor
+    revealFor($('#location'), 3500)
+  }
+  if (reset || latestMessage !== g.messages.at(-1)) {
+    const feed = $('#feed')
+    // A fresh batch after a lull should not replay expired combat messages.
+    const recent = g.messages.indexOf(latestMessage)
+    if (feed.classList.contains('quiet')) visibleMessages = 0
+    visibleMessages = reset
+      ? Math.min(3, g.messages.length)
+      : Math.min(3, visibleMessages + g.messages.length - recent - 1)
+    latestMessage = g.messages.at(-1)
+    feed.innerHTML = messages(visibleMessages)
+    revealFor(feed, 5200)
+  }
+}
 function hud() {
   for (const [key, max] of [
     ['hp', 'maxHp'],
@@ -115,7 +152,7 @@ function hud() {
   $('#sound').innerHTML = svg(options.sound ? icons.sound : icons.muted)
   $('#sound').setAttribute('aria-label', options.sound ? 'Mute sound' : 'Enable sound')
   $('#sound').setAttribute('aria-pressed', String(options.sound))
-  $('#feed').innerHTML = messages(3)
+  notices()
   $('#belt em').textContent = g.potions
   document
     .querySelectorAll('.slot')
@@ -154,11 +191,19 @@ function show(which) {
       row('Wait • recover 3 MP', '. or R') +
       row('Inventory / map / log', 'I / M / L') +
       '<p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Walk onto loot to collect it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova stops foes for three turns.</p>' +
+      '<p>Orange diamonds mark blood runes. They shatter on contact, costing you 4 HP or an enemy 12 HP. Lure pursuing monsters across them.</p>' +
       tab('close', 'Back to the crypt')
   } else if (which === 'map') {
     title = floors[g.floor - 1]
+    const room = roomAt(g)
+    const here = room ? chambers[room.kind]?.name || 'Chamber' : 'Passage'
     content =
-      '<canvas id="atlas" width="650" height="494"></canvas><div class="legend"><span class="ice">You</span><span class="hurt">Enemy</span><span class="gold">Treasure</span><span class="violet">Portal</span></div><p>' +
+      '<div class="sub">Floor ' +
+      g.floor +
+      ' · ' +
+      here +
+      '</div>' +
+      '<canvas id="atlas" width="650" height="494"></canvas><div class="legend"><span class="ice">You</span><span class="hurt">Enemy</span><span class="gold">Treasure</span><span class="violet">Portal</span><span class="trap">Rune</span></div><p>' +
       objective() +
       '</p>' +
       tab('close', 'Close map')
@@ -170,6 +215,7 @@ function show(which) {
         ['sound', 'Sound effects'],
         ['music', 'Dungeon music'],
         ['motion', 'Motion effects'],
+        ['autoHide', 'Fade titles and messages'],
       ]
         .map(([k, label]) => button('toggle-' + k, row(label, options[k] ? 'On' : 'Off'), 'switch'))
         .join('') +
@@ -295,6 +341,7 @@ function input(action, uid) {
     selected = 'strike'
     view.floor()
     show('')
+    notices(true)
     save()
     return
   }
@@ -315,6 +362,7 @@ function input(action, uid) {
   if (action === 'sound' || action.startsWith('toggle-')) {
     const prop = action === 'sound' ? 'sound' : action.slice(7)
     options[prop] = !options[prop]
+    if (prop === 'autoHide') notices(true)
     if (prop === 'music' && options.music) options.sound = true
     storage.set('settings', options)
     sounds.start()
@@ -423,6 +471,7 @@ hud()
 try {
   view = await createView(world, g, options)
   $('#curtain').hidden = true
+  notices(true)
   if (g.status !== 'play') show(g.status)
 } catch (err) {
   console.error(err)

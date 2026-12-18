@@ -1,3 +1,4 @@
+import { roomTone } from './rooms.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { dirs, id, random } from './game.js'
@@ -96,7 +97,8 @@ function masonry(tex, floor) {
 }
 
 export function buildDungeon(scene, g, tex) {
-  const opaque = [],
+  const opaque = new Map(),
+    runes = [],
     lights = [],
     flames = [],
     glowing = [],
@@ -127,7 +129,10 @@ export function buildDungeon(scene, g, tex) {
     }
     geo.setAttribute('paint', new T.BufferAttribute(paint, 4))
     geo.translate(x, y, z)
-    opaque.push(geo)
+    // Batch by area to cull distant wings on mobile.
+    const chunk = id(Math.floor(x / 14), Math.floor(z / 14))
+    if (!opaque.has(chunk)) opaque.set(chunk, [])
+    opaque.get(chunk).push(geo)
   }
   const rock = [0.9, 0.83, 1.03],
     edge = [1.17, 1.05, 1.17],
@@ -322,11 +327,62 @@ export function buildDungeon(scene, g, tex) {
       )
     }
   }
+  function wallDetail(kind, x, z, dx, dz, angle, i) {
+    if (!kind) return false
+    // Wall fixtures sit on the far edge of a walkable square, clear of the camera.
+    const cx = x + dx * 1.31,
+      cz = z + dz * 1.31
+    if (kind === 'library' && i % 3 !== 0) {
+      panel(tex.bookshelf, cx, 2.54, cz, 2.65, 3.96, 0xffebff, angle)
+      box(cx, 4.57, cz, 2.76, 0.19, 0.5, gold, true, angle)
+      if (i % 2 === 0) prop('candles', x + dx * 0.97, z + dz * 0.97, 0.48)
+      return true
+    }
+    if (kind === 'forge' && i % 2 === 0) {
+      panel(tex.furnace, cx, 1.71, cz, 2.53, 2.54, 0xffffff, angle)
+      box(cx, 3.05, cz, 2.78, 0.34, 0.75, dark, true, angle)
+      for (const sign of [-1, 1]) {
+        box(cx + sign * dz * 1.22, 1.68, cz + sign * dx * 1.22, 0.23, 2.57, 0.51, dark, true, angle)
+      }
+      glow(x + dx, 1.34, z + dz, 3.77, 0xff4e08, 0.62)
+      light(x + dx * 0.7, 1.25, z + dz * 0.7, warm, 6)
+      return true
+    }
+    if (kind === 'roost' && i % 2 === 0) {
+      panel(tex.eyes, cx, 3.4, cz, 2.6, 1.72, 0xffffff, angle)
+      return true
+    }
+    if (kind === 'crypt' && i % 2 === 0) {
+      const bx = x + dx * 0.97,
+        bz = z + dz * 0.97
+      box(bx, 0.53, bz, 2.17, 1.06, 0.8, rock, false, angle)
+      box(bx, 1.12, bz, 2.33, 0.18, 0.96, edge, true, angle)
+      prop('bones', bx, bz, 0.79, 1.18, 0xd8eec3)
+      prop('candles', bx + dz * 0.79, bz + dx * 0.79, 0.52, 1.18)
+      return true
+    }
+    if (kind === 'cavern' && i % 2 === 0) {
+      prop('crystal', x + dx * 1.03, z + dz * 1.03, 1.6 + rand() * 1.9)
+      return true
+    }
+    if (kind === 'treasury' && i % 2 === 0) {
+      for (let j = -2; j <= 2; j++) {
+        const bx = x + dx * 0.93 + dz * j * 0.37,
+          bz = z + dz * 0.93 + dx * j * 0.37
+        const h = 0.14 + rand() * 0.42
+        ring(bx, h / 2, bz, 0.2, h, gold, 10)
+        ring(bx, h, bz, 0.21, 0.04, [3.8, 2.42, 0.3], 10)
+      }
+      return true
+    }
+    return false
+  }
   // All traversable surfaces have matching walls, even in narrow bent passages.
   for (const key in g.tiles) {
     const [a, b] = key.split(',').map(Number),
       x = a * TILE,
       z = b * TILE
+    const room = g.rooms.find((r) => Math.abs(a - r.x) <= r.w && Math.abs(b - r.z) <= r.d)
     const gray = 0.84 + rand() * 0.15
     bake(new T.PlaneGeometry(TILE, TILE).rotateX(-pi / 2), x, 0, z, [gray, gray, gray * 1.06], 1, 1, 1)
     box(x, 7.95, z, TILE, 0.1, TILE, dark)
@@ -344,6 +400,7 @@ export function buildDungeon(scene, g, tex) {
       ])
         box(px, y, pz, TILE, h, w, c, true, ang)
       if (Math.abs(a) <= 2 && b >= -4) continue
+      if (wallDetail(room?.kind, x, z, dx, dz, ang, Math.abs(a * 7 + b * 13 + i))) continue
       const xx = px - dx * 0.59,
         zz = pz - dz * 0.59
       if ((a + b + i * 3) % 6 === 0) torch(xx, 2.1, zz, 0.78)
@@ -410,6 +467,45 @@ export function buildDungeon(scene, g, tex) {
       z = room.z * TILE
     const px = (room.w + 0.24) * TILE,
       pz = (room.d + 0.23) * TILE
+    if (roomTone[room.kind]) {
+      const [tint, color] = roomTone[room.kind]
+      const spring = room.kind === 'spring'
+      const roost = room.kind === 'roost'
+      const mark = panel(tex.seal, x, 0.024, z, spring ? 5.4 : 3.9, spring ? 5.4 : 3.9, tint)
+      mark.rotation.x = -pi / 2
+      mark.material.blending = T.AdditiveBlending
+      mark.material.opacity = 0.63
+      light(x, 1.78, z, color, roost ? 3 : 8.8)
+      // Keep room ornaments off all paths, even around a clipped corner.
+      if (room.shape === 'hall' || room.shape === 'cloister') {
+        for (const sign of [-1, 1]) {
+          pillar(x + sign * px, z - pz, 0.66)
+          torch(x + sign * (px - 0.62), 1.94, z - pz + 0.58, 0.85, spring)
+          prop(roost ? 'bones' : 'candles', x + sign * px, z + pz, 0.74)
+        }
+      }
+      if (spring) {
+        ring(x, 0.1, z, 1.18, 0.2, dark, 16)
+        ring(x, 0.235, z, 1.08, 0.07, gold, 16)
+        ring(x, 0.329, z, 0.99, 0.13, [0.23, 1.9, 2.2], 16)
+        glow(x, 0.57, z, 3.4, 0x1bffea, 0.67)
+        for (const sign of [-1, 1]) torch(x + sign * 1.5, 1.57, z, 0.8, true)
+      } else if (room.kind === 'forge') {
+        box(x, 0.235, z, 1.55, 0.47, 0.9, dark, true)
+        box(x, 0.63, z, 0.82, 0.47, 0.7, dark, true)
+        box(x, 0.97, z, 1.66, 0.29, 0.86, edge, true)
+        box(x, 1.14, z, 1.71, 0.06, 0.9, gold, true)
+        glow(x, 1.28, z, 2.7, 0xff5415, 0.61)
+      } else if (roost) {
+        chain(x - px, 5.68, x + px, 5.8, z, 1.2)
+        chain(x - px, 5.22, x + px, 5.64, z - 0.42, 2.3)
+      } else if (room.kind === 'treasury') {
+        for (let j = 0; j < 3; j++)
+          ring(x, 0.12 + 0.16 * j, z, 1.17 - 0.18 * j, 0.17, j === 1 ? gold : edge)
+        glow(x, 0.68, z, 3.3, 0xffbb48, 0.54)
+      }
+      continue
+    }
     for (const s of [-1, 1]) {
       pillar(x + px * s, z - pz, 0.78)
       torch(x + (px - 0.54) * s, 2.1, z - pz + 0.55, 0.94)
@@ -436,17 +532,46 @@ export function buildDungeon(scene, g, tex) {
     mark.material.opacity = 0.53
     light(x, 2, z, themes[g.floor - 1], 7)
   }
+  for (const trap of g.traps || []) {
+    const x = trap.x * TILE,
+      z = trap.z * TILE
+    const mark = panel(tex.rune, x, 0.06, z, 2.42, 2.42)
+    mark.rotation.x = -pi / 2
+    const warning = billboard(tex.rune, x, 0.56, z, 0.65, 0.65)
+    const fire = glow(x, 0.21, z, 2.64, 0xff2411, 0.48)
+    runes.push({ trap, mark, warning, fire })
+  }
   for (const item of g.loot) {
     const x = item.x * TILE,
       z = item.z * TILE,
       box = item.type === 'chest',
       key = item.type === 'key'
-    const sprite = prop(item.type, x, z, box ? 1.05 : key ? 1.18 : 0.73, box ? 0 : 0.67)
-    const shine = glow(x, 0.6, z, box ? 2.68 : 2.14, item.type === 'potion' ? 0xff164b : 0xffad12, 0.38)
+    const forge = item.type === 'sword',
+      spring = item.type === 'spring'
+    const raised = box && g.rooms.some((r) => r.kind === 'treasury' && r.x === item.x && r.z === item.z)
+    const size = box ? 1.05 : key ? 1.18 : forge ? 1.5 : 0.78
+    const sprite = prop(
+      spring ? 'frost' : item.type,
+      x,
+      z,
+      size,
+      box ? (raised ? 0.46 : 0) : forge ? 1.32 : 0.74,
+    )
+    const shine = glow(
+      x,
+      0.6,
+      z,
+      box ? 2.68 : 2.14,
+      item.type === 'potion' ? 0xff164b : spring ? 0x2affed : 0xffad12,
+      0.38,
+    )
     pickups.push({ sprite, shine, shade: shadow(x, z, box ? 1.72 : 1.16), item, y: sprite.position.y })
   }
-  add(new T.Mesh(mergeGeometries(opaque), stone), 0, 0, 0)
-  for (const geo of opaque) geo.dispose()
+  for (const chunk of opaque.values()) {
+    add(new T.Mesh(mergeGeometries(chunk), stone), 0, 0, 0)
+    for (const geo of chunk) geo.dispose()
+  }
+  opaque.clear()
   return {
     pickups,
     burn,
@@ -484,16 +609,21 @@ export function buildDungeon(scene, g, tex) {
       for (const [i, { obj, intensity }] of glowing.entries())
         obj.material.opacity = intensity * (1 + 0.085 * Math.sin(t * 5 + i))
       for (const obj of spinners) obj.rotation.z = t * 0.16
+      for (const { trap, mark, warning, fire } of runes) {
+        mark.visible = warning.visible = fire.visible = g.traps.includes(trap)
+        warning.position.y = 0.58 + 0.09 * Math.sin(t * 3)
+      }
       for (const { sprite, shine, shade, item, y } of pickups) {
         sprite.visible = shine.visible = shade.visible = g.loot.includes(item)
         if (item.type !== 'chest') sprite.position.y = y + Math.sin(t * 2.8) * 0.09
       }
     },
     dispose() {
+      stone.dispose()
       for (const mesh of meshes) {
         scene.remove(mesh)
         if (!mesh.isSprite) mesh.geometry.dispose()
-        mesh.material.dispose()
+        if (mesh.material !== stone) mesh.material.dispose()
       }
     },
   }

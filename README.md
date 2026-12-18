@@ -35,14 +35,18 @@ Follow either side passage to the north vault, grab the golden key, then walk on
 
 Walk into an adjacent enemy to attack. Click or tap a monster to strike it or cast a bolt at range. Tap empty ground to advance. Swipe to move or turn, or use the touch controls. Walk onto a treasure tile to collect it.
 
+Explore the side wings to find the Cinder Forge for extra sword damage, the Forbidden Archive for stronger magic, and a Moonwell to heal and refill mana. Search the Gilded Hoard, Bone Chapel, Bat Roost, and Amethyst Grotto for supplies. Orange diamonds on the map mark one-use blood runes. They deal 4 damage to you or 12 to a monster. You can lure pursuers onto them.
+
+The floor title fades after arrival and the message feed clears after a pause. Tap the map for your location or go to Settings → Adventure log for earlier messages. Toggle “Fade titles and messages” in Settings to keep them on screen.
+
 Each valid action gives enemies a turn. Open panels and turns in place cost nothing. The game saves in the current browser after every action. Death ends a run. Starting over replaces the saved run.
 
 ## Source
 
-- [Game rules, generation and progression](src/game.js)
+- [Game rules and progression](src/game.js) and [floor generation](src/generate.js)
 - [World geometry and materials](src/dungeon.js)
 - [Renderer and combat effects](src/view.js)
-- [Procedural art](src/art.js) and [original asset prompts](ART.md)
+- [Procedural art](src/art.js), [room textures](src/rooms.js) and [original asset prompts](ART.md)
 - [Interface](src/main.js), [map](src/map.js) and [audio](src/audio.js)
 - [Simulation tests](test/game.test.js)
 
