@@ -1,13 +1,21 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { dyes } from './saves.js'
+import { houses, slots, worn } from './equipment.js'
 
 // Sculpt in small, whole pixel units. Bake a palette and directional shading
 // into one mesh per joint, so the detail costs no extra draw calls.
-export function heroModel({ role, dye }) {
+export function heroModel({ role, dye }, run) {
   const mage = role === 'Arcanist',
     rogue = role === 'Reaver'
   const [, cloth, fold] = dyes[dye]
+  const kit = {}
+  if (run)
+    for (const slot of Object.keys(slots)) {
+      const item = worn(run, slot)
+      if (item && !item.heirloom) kit[slot] = houses[item.house]
+    }
+  const staff = kit.weapon ? kit.weapon === houses.moon : mage
   const ink = '#161124',
     steel = '#414168',
     dark = '#262641',
@@ -57,6 +65,15 @@ export function heroModel({ role, dye }) {
   block(torso, 0, 9.6, -0.2, 10.8, 2.7, 6.4, mage ? cloth : dark)
   block(torso, 0, 20.4, 0, 11, 2, 8, fold)
   block(torso, 0, 21, 0, 10, 1.5, 8.9, cloth)
+  if (kit.armor) {
+    block(torso, 0, 16, -3.65, 11, 7, 1, kit.armor.shade)
+    for (const s of [-1, 1]) block(torso, s * 2.7, 17, -4.3, 6.1, 1.3, 1, kit.armor.color, s * 0.42)
+  }
+  if (kit.amulet) {
+    for (const s of [-1, 1]) block(torso, s * 2, 19, -4.95, 5, 0.8, 0.7, gold, s * 0.74)
+    block(torso, 0, 17, -5.4, 3.7, 3.7, 0.9, bronze, 0.785)
+    block(torso, 0, 17, -6, 2.7, 2.7, 0.8, kit.amulet.color, 0.785)
+  }
   for (const s of [-1, 1]) {
     const leg = joint(root, s * 3, 10, 0)
     legs.push(leg)
@@ -67,6 +84,11 @@ export function heroModel({ role, dye }) {
     block(leg, 0, -8.3, -0.8, 5, 2.5, 7, dark)
     block(leg, 0, -9.5, -0.9, 5.1, 1, 7, ink)
     block(leg, 0, -7.7, -3.2, 4.6, 1.2, 2.2, edge)
+    if (kit.boots) {
+      block(leg, 0, -6.4, -0.1, 5.1, 4.6, 5.3, kit.boots.shade)
+      block(leg, 0, -4.6, -0.1, 5.5, 1.4, 5.8, kit.boots.color)
+      block(leg, 0, -8.3, -1.2, 5.2, 1.6, 7.1, kit.boots.color)
+    }
     if (mage) {
       block(torso, s * 3, 7, 0, 6, 6, 6.8, fold, s * 0.08)
       block(torso, s * 3.2, 4, 0, 6.3, 1, 7, gold)
@@ -85,11 +107,21 @@ export function heroModel({ role, dye }) {
     block(arm, 0, -4, -0.6, 4.6, 1, 5, gold)
     block(arm, 0, -7.4, -1.4, 3.9, 2.6, 4.2, dark)
     block(arm, 0, -7, -3.5, 3.3, 1.1, 1, edge)
+    if (kit.armor) {
+      block(arm, s * 0.4, 1, 0, 6.8, 4.8, 7.6, kit.armor.shade)
+      block(arm, s * 0.4, -1.1, 0, 7.1, 1, 8, kit.armor.color)
+      block(arm, s * 1.5, 3.5, 0, 4.2, 1.2, 7, kit.armor.color, s * 0.2)
+      block(arm, s * 0.5, 1, 0, 2, 2, 8.3, shine, 0.785)
+    }
+    if (kit.ring && s > 0) {
+      block(arm, 0, -6.9, -1.3, 4.6, 1.3, 4.9, gold)
+      block(arm, 2.5, -6.9, -1.3, 1, 2.3, 2.3, kit.ring.color, 0, 0.785)
+    }
     if (s > 0 || rogue) {
       const weapon = joint(arm, s * 1.7, -7.3, -2.2)
-      weapon.rotation.z = -s * (mage ? 0.105 : 0.41)
-      weapon.rotation.x = mage ? -0.14 : -0.73
-      if (mage) {
+      weapon.rotation.z = -s * (staff ? 0.105 : 0.41)
+      weapon.rotation.x = staff ? -0.14 : -0.73
+      if (staff) {
         block(weapon, 0, 2, 0, 1.35, 24, 1.35, '#713839')
         block(weapon, 0, 11, 0, 2, 6, 2, bronze)
         for (const y of [-9, -5, 3, 9, 12, 14]) block(weapon, 0, y, 0, 2.1, 0.8, 2.1, gold)
@@ -97,7 +129,7 @@ export function heroModel({ role, dye }) {
           block(weapon, a * 2.1, 15, 0, 1.25, 5, 1.8, gold, -a * 0.65)
           block(weapon, a * 3.6, 17, 0, 1.1, 4, 1.4, shine, a * 0.12)
         }
-        block(weapon, 0, 18, 0, 4, 4, 3, '#8a47ff', 0.785)
+        block(weapon, 0, 18, 0, 4, 4, 3, kit.weapon?.shade ?? '#8a47ff', 0.785)
         block(weapon, 0, 18, 0, 2.3, 2.3, 3.2, eye, 0.785)
       } else {
         const length = rogue ? 10 : 15
@@ -108,7 +140,12 @@ export function heroModel({ role, dye }) {
           block(weapon, a * 3.2, 3.9, 0, 1.1, 2.7, 1.5, shine, -a * 0.51)
           block(weapon, a * 0.83, 4 + length * 0.5, 0, 0.94, length, 1.1, a > 0 ? silver : '#559cef')
         }
-        block(weapon, 0, 4 + length * 0.5, 0, 1, length, 1.4, eye)
+        block(weapon, 0, 4 + length * 0.5, 0, 1, length, 1.4, kit.weapon?.color ?? eye)
+        if (kit.weapon) {
+          for (const a of [-1, 1])
+            for (let i = 0; i < 3; i++)
+              block(weapon, a * 1.5, 5.9 + i * 2.3, 0, 1, 2.5, 1.3, kit.weapon.color, -a * 0.61)
+        }
         block(weapon, 0, 4 + length, 0, 1.9, 1.9, 1.3, silver, 0.785)
         block(weapon, 0, 3.2, 0, 2.4, 2.4, 2.4, bronze, 0.785)
         block(weapon, 0, 3.2, 0, 1.6, 1.6, 2.6, eye, 0.785)
@@ -143,7 +180,7 @@ export function heroModel({ role, dye }) {
         block(cloak, x, -7 + k * (3 - Math.round(Math.abs(x) * 0.73)), depth + 0.9, 1.06, 1.05, 0.5, gold)
     }
   }
-  block(cloak, 0, -7, 2.64, 2.5, 2.5, 0.45, shine, 0.785)
+  block(cloak, 0, -7, 2.64, 2.5, 2.5, 0.45, kit.amulet?.color ?? shine, 0.785)
   block(cloak, 0, -7, 2.96, 0.9, 2, 0.4, ink)
   block(cloak, 0, -12, 2.7, 0.9, 3, 0.45, gold)
   block(head, 0, 4.9, 0, 10, 9, 8.8, mage || rogue ? fold : steel)
@@ -156,7 +193,27 @@ export function heroModel({ role, dye }) {
     block(head, s * 5.6, 5, -1, 1, 2.5, 2.5, bronze)
     if (!mage && !rogue) block(head, s * 2.7, 2.2, -4.9, 3.8, 2.5, 1, steel, s * 0.16)
   }
-  if (mage) {
+  if (kit.helm) {
+    const { color, shade } = kit.helm
+    block(head, 0, 8, 0, 11.6, 4.2, 10.4, shade)
+    block(head, 0, 6.8, 0, 12, 1.1, 10.9, gold)
+    block(head, 0, 8, -5.5, 2.4, 2.4, 1, color, 0.785)
+    for (const s of [-1, 1]) {
+      block(head, s * 5.4, 4.6, 0, 1.5, 5, 9, shade)
+      if (kit.helm === houses.thorn) {
+        block(head, s * 7, 10, 0, 2, 6.2, 2, color, -s * 0.51)
+        block(head, s * 8, 14, 0, 1.6, 4.5, 2, shine, s * 0.21)
+        block(head, s * 9.5, 12.5, 0, 3.6, 1.2, 1.8, color, s * 0.71)
+      } else if (kit.helm === houses.moon) {
+        for (let i = 0; i < 4; i++)
+          block(head, s * (6 + i), 8 + i, 0, 1.5, 4, 2.2, i % 2 ? silver : color, -s * 0.22)
+      } else {
+        block(head, s * 4.4, 11.2, 0, 2.1, 4.5, 9, gold, -s * 0.12)
+        block(head, s * 4.7, 13.3, 0, 1.4, 2.1, 9, color)
+      }
+    }
+    block(head, 0, 11.3, 0, 3, 3, 10, color, 0.785)
+  } else if (mage) {
     for (const [y, w, x, c] of [
       [8, 16, 0, dark],
       [9, 17, 0, cloth],
@@ -184,7 +241,18 @@ export function heroModel({ role, dye }) {
     block(head, 0, 3.2, 4.6, 10, 1.2, 0.7, dark)
     block(head, 0, 10, 0, 3, 2.5, 3, gold)
     for (let i = 0; i < 9; i++) {
-      block(head, -i * 0.44, 11 + Math.sin(i * 0.49) * 2, i * 1.25, 2.6, 3, 2.1, i < 5 ? cloth : fold, 0, 0.2)
+      block(
+        head,
+        -i * 0.44,
+        11 + Math.sin(i * 0.49) * 2,
+        i * 1.25,
+        2.6,
+        3,
+        2.1,
+        i < 5 ? cloth : fold,
+        0,
+        0.2,
+      )
       block(head, -i * 0.44, 12.4 + Math.sin(i * 0.49) * 2, i * 1.25, 2, 0.8, 1.8, cloth)
     }
   }

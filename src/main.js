@@ -1,3 +1,5 @@
+import { inventory } from './inventory.js'
+import { stats, points, newGearCount } from './equipment.js'
 import { roomAt, chambers } from './generate.js'
 import { act, choose, newGame, floors, gifts, dirs, distance } from './game.js'
 import { drawMap } from './map.js'
@@ -26,6 +28,7 @@ const options = {
 }
 const sounds = audio(options)
 let view,
+  bag,
   panel = '',
   selected = 'strike'
 const modal = $('#modal')
@@ -42,13 +45,14 @@ const icons = {
   forward: 'M1 8L8 1L15 8H10V15H6V8Z',
 }
 const skills = [
-  ['strike', 'sword', '1', 'Sword', 'Strike within 2 tiles'],
+  ['strike', 'sword', '1', 'Strike', 'Hit within 2 tiles'],
   ['bolt', 'bolt', '2', 'Void Bolt', '3 MP • Range 7'],
   ['frost', 'frost', '3', 'Frost Nova', '5 MP • Freeze nearby foes'],
   ['potion', 'potion', '4', 'Potion', 'Restore 16 HP'],
-  ['bag', 'bag', 'I', 'Inventory', 'View stats and relics'],
+  ['bag', 'bag', 'I', 'Inventory', 'Gear, supplies and talents'],
 ]
-const picture = (name, alt = '') => '<img draggable="false" alt="' + alt + '" src="' + spriteURL(name) + '">'
+const picture = (name, alt = '') =>
+  '<img draggable="false" alt="' + alt + '" src="' + spriteURL(name) + '">'
 const button = (action, text, cls = '') =>
   '<button type="button" class="' + cls + '" data-action="' + action + '">' + text + '</button>'
 $('#belt').innerHTML = skills
@@ -128,13 +132,25 @@ function notices(reset = false) {
   }
 }
 function hud() {
+  const s = stats(g)
+  const found = newGearCount(g)
+  const available = points(g)
+  const badge = found ? '+' + found : available ? '!' : ''
+  $('#portrait').dataset.badge = badge
+  $('#portrait').setAttribute(
+    'aria-label',
+    'Character and inventory, ' + found + ' new items, ' + available + ' talent points',
+  )
+  $('#barrier').textContent = g.barrier ? 'Ward ' + g.barrier : ''
+  $('#barrier').hidden = !g.barrier
+  $('#belt [data-action=potion] .tip').innerHTML = '<b>Potion</b>Restore ' + (16 + s.medicine) + ' HP'
   for (const [key, max] of [
     ['hp', 'maxHp'],
     ['mp', 'maxMp'],
   ]) {
     const el = $('#' + key)
-    el.textContent = g[key] + ' / ' + g[max]
-    el.parentNode.querySelector('div').style.transform = 'scaleX(' + g[key] / g[max] + ')'
+    el.textContent = g[key] + ' / ' + s[max]
+    el.parentNode.querySelector('div').style.transform = 'scaleX(' + g[key] / s[max] + ')'
   }
   const profile = $('#portrait img')
   if (profile.dataset.role !== g.hero.role) {
@@ -151,7 +167,7 @@ function hud() {
   $('#belt [data-action=frost]').classList.toggle('spent', g.mp < 5)
   document
     .querySelector('#belt [data-action="potion"]')
-    .classList.toggle('needed', g.hp < g.maxHp && g.potions > 0)
+    .classList.toggle('needed', g.hp < s.maxHp && g.potions > 0)
   $('#wealth').dataset.action = g.gold < 30 ? 'bag' : 'goldstorm'
   $('#wealth').setAttribute('aria-label', g.gold < 30 ? 'Gold and keys' : 'Cast Goldstorm for 30 gold')
   $('#keys').textContent = Number(g.key)
@@ -178,6 +194,15 @@ const objective = () =>
       : 'Take a side passage to the north vault. Bring the golden key back to the portal.'
 function show(which) {
   panel = which
+  bag = null
+  modal.classList.toggle('inventory', which === 'bag')
+  if (which === 'bag') {
+    modal.setAttribute('aria-label', 'Inventory')
+    bag = inventory(g, modal, view, save, input, sounds, escapeHTML(g.hero.name))
+    if (!modal.open) modal.showModal()
+    return
+  }
+  modal.removeAttribute('aria-label')
   if (!which) {
     modal.close()
     return
@@ -250,7 +275,9 @@ function show(which) {
       row('Drink potion', '4 or H') +
       row('Wait • recover 3 MP', '. or R') +
       row('Inventory / map / log', 'I / M / L') +
-      '<p>On touchscreens, move and turn on the left. Attack or drink a potion on the right. Tap your portrait for inventory, Goldstorm and resting.</p><p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Walk onto loot to collect it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova stops foes for three turns.</p>' +
+      '<p>On touchscreens, move and turn on the left. Attack or drink a potion on the right. Tap your portrait for inventory, Goldstorm and resting.</p><p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Walk onto loot to collect it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova stops foes for at least three turns.</p>' +
+      '<p>Tap your portrait or press I. Equip matching gear for set bonuses, spend gold to forge it, or sell unlocked spares. Gear changes are free. Supplies take a turn. Each level grants a relic and a talent point.</p>' +
+      '<p>Elite treasure guards drop rare gear. Ironclad resists melee, Hexproof resists spells and Hollow drains mana on hit.</p>' +
       '<p>Orange diamonds mark blood runes. They shatter on contact, costing you 4 HP or an enemy 12 HP. Lure pursuing monsters across them.</p>' +
       tab('close', 'Back')
   } else if (which === 'map') {
@@ -292,39 +319,11 @@ function show(which) {
       '</div>' +
       row('Floor ' + g.floor, 'Turn ' + g.turn) +
       tab('close', 'Close log')
-  } else if (which === 'bag') {
-    title = 'Inventory'
-    content =
-      '<div class="heroRow">' +
-      picture(roleOf(g.hero).icon) +
-      '<div>' +
-      escapeHTML(g.hero.name) +
-      '<br>Level ' +
-      g.level +
-      ' ' +
-      g.hero.role +
-      '<br><span class="violet">' +
-      g.xp +
-      ' / ' +
-      g.next +
-      ' XP</span></div></div>' +
-      row('Sword damage', g.power) +
-      row('Void Bolt damage', g.magic) +
-      row('Frost Nova damage', g.magic - 5) +
-      row('Gold', g.gold) +
-      row('Golden key', g.key ? 'Found' : 'Missing') +
-      '<div class="relics">' +
-      gifts
-        .map(([img, name], i) => '<span>' + picture(img) + name + ' ×' + g.relics[i] + '</span>')
-        .join('') +
-      '</div>' +
-      tab('goldstorm', 'Goldstorm • 24 damage for 30 gold') +
-      tab('potion', 'Drink potion (' + g.potions + ')') +
-      tab('wait', 'Wait one turn • +3 MP')
   } else if (which === 'level') {
     title = 'Level ' + g.level
     content =
-      '<p class="gold">Choose a relic to keep for this run.</p>' +
+      '<p class="gold">Choose a relic for this run.</p>' +
+      (points(g) ? '<p>Spend your talent points in Inventory → Talents.</p>' : '') +
       gifts
         .map(([img, name, desc], i) =>
           button('pick-' + i, picture(img) + '<span><b>' + name + '</b>' + desc + '</span>', 'gift'),
@@ -383,6 +382,7 @@ function animate(list) {
         { duration: 360 },
       )
     const color = {
+      bomb: '#ff5319',
       goldstorm: '#ffb800',
       frost: '#3ee6ff',
       ouch: '#fe1133',
@@ -493,6 +493,7 @@ $('#identity').addEventListener('submit', (e) => {
 function input(action, uid) {
   if (!view || !action) return
   sounds.start()
+  if (action.startsWith('inv:')) return bag?.handle(action)
   if (action === 'leave' || action === 'home') {
     if (action === 'leave') save()
     changeScreen('home')
@@ -602,7 +603,7 @@ const keys = {
 }
 let previous = 0
 window.addEventListener('keydown', (event) => {
-  if (event.metaKey || event.altKey || event.ctrlKey) return
+  if (event.metaKey || event.altKey || event.ctrlKey || event.target.matches?.('select')) return
   const k = event.key.toLowerCase()
   if (screen !== 'play') {
     if (k === 'escape' && view) {
@@ -616,7 +617,10 @@ window.addEventListener('keydown', (event) => {
   if (!keys[k]) return
   event.preventDefault()
   if (panel) {
-    if (!event.repeat && (k === 'escape' || keys[k] === panel)) input('close')
+    if (!event.repeat && (k === 'escape' || keys[k] === panel)) {
+      if (k === 'escape' && bag?.back()) return
+      input('close')
+    }
     return
   }
   const now = performance.now()
@@ -627,7 +631,7 @@ window.addEventListener('keydown', (event) => {
 })
 modal.addEventListener('cancel', (e) => {
   e.preventDefault()
-  input('close')
+  if (!bag?.back()) input('close')
 })
 document.addEventListener('click', (e) => {
   const button = e.target.closest('button')
@@ -636,7 +640,8 @@ document.addEventListener('click', (e) => {
     input(button.dataset.action)
   } else if (e.target === modal) {
     const b = modal.getBoundingClientRect()
-    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) input('close')
+    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
+      input('close')
   }
 })
 const world = $('#world')
@@ -669,7 +674,13 @@ world.addEventListener('pointerup', (e) => {
     const forward = (u.x - g.x) * x + (u.z - g.z) * z
     const right = -(u.x - g.x) * z + (u.z - g.z) * x
     input(
-      Math.abs(right) > Math.abs(forward) ? (right > 0 ? 'east' : 'west') : forward < 0 ? 'back' : 'forward',
+      Math.abs(right) > Math.abs(forward)
+        ? right > 0
+          ? 'east'
+          : 'west'
+        : forward < 0
+          ? 'back'
+          : 'forward',
     )
   } else input('forward')
 })

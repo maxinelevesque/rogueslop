@@ -2,6 +2,10 @@
 
 The original sprite sheets and stone textures were generated with the built-in ImageGen tool. The transparent sheets were split into individual sprites, then scaled for the game. The scene uses Three.js geometry, GLSL, and procedural artwork for the architecture, lighting, magic portal, banners, runes, sparks and fire.
 
+## Equipment
+
+The [inventory icons](src/item-art.js) are original 16-pixel patterns drawn in code and rendered as SVG. Each set shares a palette with its wearable [3D hero parts](src/hero.js). The inventory portrait uses the same model and WebGL renderer as third-person play.
+
 ## Generation prompts
 
 ### Arms

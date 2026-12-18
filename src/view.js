@@ -276,13 +276,45 @@ export async function createView(canvas, g, settings) {
     c.shadow.geometry.dispose()
     c.shadow.material.dispose()
   }
+  let portrait
+  function dress() {
+    player?.dispose()
+    player = heroModel(g.hero, g)
+    player.root.scale.multiplyScalar(0.88)
+    scene.add(player.root)
+    portrait = null
+  }
+  // Render the equipped figure once per pose, on the existing WebGL context.
+  // The dungeon stays paused behind the dialog, including on small phones.
+  function inspect(target, rotation) {
+    if (portrait?.rotation !== rotation) {
+      const size = 384
+      const surface = new T.WebGLRenderTarget(size, size)
+      surface.texture.colorSpace = T.SRGBColorSpace
+      const camera = new T.PerspectiveCamera(34, 1, 0.1, 12)
+      camera.position.set(0, 1.75, 4.65)
+      camera.lookAt(0, 1.18, 0)
+      const figure = heroModel(g.hero, g)
+      figure.root.rotation.y = Math.PI + 0.32 + (rotation * Math.PI) / 2
+      figure.pose(0)
+      showroom.add(figure.root)
+      const image = new ImageData(size, size)
+      renderer.setRenderTarget(surface)
+      renderer.render(showroom, camera)
+      renderer.readRenderTargetPixels(surface, 0, 0, size, size, new Uint8Array(image.data.buffer))
+      renderer.setRenderTarget(null)
+      surface.dispose()
+      figure.dispose()
+      portrait = { image, rotation }
+    }
+    target.getContext('2d').putImageData(portrait.image, 0, 0)
+  }
   function floor() {
     stop()
     document.querySelector('#game').prepend(canvas)
     mode = 'play'
-    player = heroModel(g.hero)
-    player.root.scale.multiplyScalar(0.88)
-    scene.add(player.root, shade)
+    dress()
+    scene.add(shade)
     hall = buildDungeon(scene, g, tex)
     characters = g.units.map(spawn)
     yaw = (-g.dir * pi) / 2
@@ -541,6 +573,8 @@ export async function createView(canvas, g, settings) {
   window.addEventListener('resize', resize)
   return {
     effects,
+    inspect,
+    dress,
     preview,
     stop,
     resize,

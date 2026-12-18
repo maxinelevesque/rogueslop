@@ -1,4 +1,5 @@
 @import './front.css';
+@import './inventory.css';
 @font-face {
   font-family: Jacquard;
   src: url('./assets/fonts/jacquard-12-latin-400-normal.woff2') format('woff2');
@@ -669,31 +670,13 @@ dialog:has(#atlas) {
   display: block;
   background: #0e0916;
 }
-.legend,
-.heroRow,
-.relics {
+.legend {
   display: flex;
   justify-content: space-around;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   margin: 14px 0;
-}
-.heroRow {
-  justify-content: center;
-  gap: 25px;
-  font-size: 1.65rem;
-}
-.heroRow img {
-  width: 72px;
-}
-.relics {
-  font-size: 1.08rem;
-}
-.relics img {
-  width: 38px;
-  display: block;
-  margin: 6px auto;
 }
 .sub {
   letter-spacing: 0.16em;
