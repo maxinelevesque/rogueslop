@@ -1,3 +1,4 @@
+import { adventurer, classes } from './saves.js'
 import { generate, chambers, id, roomAt } from './generate.js'
 export { id, random } from './generate.js'
 // One tile is one move. Orientation is independent of the turn clock.
@@ -26,7 +27,9 @@ export const gifts = [
   ['potion', 'Vital Blood', 'Gain 8 max health and heal 16 HP.'],
 ]
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export function newGame(seed = Math.floor(Math.random() * 4294967296)) {
+export function newGame(seed = Math.floor(Math.random() * 4294967296), identity) {
+  const hero = adventurer(identity)
+  const { hp, mp, power, magic } = classes.find((c) => c.name === hero.role)
   const g = {
     seed,
     floor: 1,
@@ -36,12 +39,13 @@ export function newGame(seed = Math.floor(Math.random() * 4294967296)) {
     xp: 0,
     next: 12,
     gold: 0,
-    hp: 30,
-    maxHp: 30,
-    mp: 12,
-    maxMp: 12,
-    power: 6,
-    magic: 9,
+    hero,
+    hp,
+    maxHp: hp,
+    mp,
+    maxMp: mp,
+    power,
+    magic,
     potions: 3,
     messages: [],
     status: 'play',
