@@ -6,7 +6,8 @@
     "start": "npm run dev",
     "dev": "node build.mjs --serve",
     "build": "node build.mjs",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "check": "npm test && npm run build && node scripts/check-build.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
