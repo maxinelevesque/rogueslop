@@ -1,0 +1,81 @@
+// Keep the whole ledger in one atomic localStorage write. A failed write leaves
+// the last good save on disk and the new run available in this tab.
+export const classes = [
+  { name: 'Knight', hp: 30, mp: 12, power: 6, magic: 9, icon: 'knight', title: 'Balanced blade and spell' },
+  { name: 'Arcanist', hp: 24, mp: 18, power: 4, magic: 12, icon: 'bolt', title: 'Void magic and deep mana' },
+  {
+    name: 'Reaver',
+    hp: 34,
+    mp: 8,
+    power: 8,
+    magic: 7,
+    icon: 'sword',
+    title: 'Twin blades and heavy strikes',
+  },
+]
+export const dyes = [
+  ['Crimson', '#ed214b', '#7a0a38'],
+  ['Violet', '#a858ff', '#50209c'],
+  ['Tide', '#21b9fa', '#075199'],
+  ['Jade', '#26d398', '#056151'],
+  ['Sunfire', '#ff9c20', '#ab3515'],
+  ['Moonlight', '#edecff', '#727aa4'],
+]
+export function adventurer(input = {}) {
+  const role = classes.find((c) => c.name === input?.role)?.name || 'Knight'
+  const name = typeof input?.name === 'string' ? input.name.trim().slice(0, 16) : ''
+  const dye = Number.isInteger(input?.dye) && dyes[input.dye] ? input.dye : 0
+  return { name: name || 'Ash', role, dye }
+}
+
+export const storage = {
+  get(key) {
+    try {
+      return JSON.parse(localStorage.getItem('undercrypt-1-' + key))
+    } catch {
+      return null
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem('undercrypt-1-' + key, JSON.stringify(value))
+      return true
+    } catch {
+      return false
+    }
+  },
+}
+const valid = (g) =>
+  g?.tiles &&
+  g?.rooms?.length &&
+  Array.isArray(g.units) &&
+  Array.isArray(g.loot) &&
+  Array.isArray(g.messages) &&
+  ['play', 'level', 'dead', 'won'].includes(g.status)
+export const playable = (g) => g?.status === 'play' || g?.status === 'level'
+export function saveBook(store = storage) {
+  const saved = store.get('slots')
+  const slots = Array.from({ length: 3 }, (_, i) => {
+    const run = saved?.[i] || (!saved && !i ? store.get('run') : null)
+    if (!valid(run)) return null
+    return { ...run, hero: adventurer(run.hero) }
+  })
+  return {
+    slots,
+    latest() {
+      return slots.reduce(
+        (winner, run, i) =>
+          playable(run) && (winner < 0 || (run.savedAt || 0) > (slots[winner].savedAt || 0)) ? i : winner,
+        -1,
+      )
+    },
+    load(i) {
+      return structuredClone(slots[i])
+    },
+    save(i, g) {
+      if (!Number.isInteger(i) || i < 0 || i >= slots.length || !valid(g)) throw Error('Invalid save')
+      slots[i] = { ...structuredClone(g), savedAt: Date.now() }
+      return store.set('slots', slots)
+    },
+  }
+}
