@@ -12,7 +12,7 @@ function standalone() {
   }
   const images = {}
   for (const file of readdirSync('assets')) {
-    if (file.endsWith('.png') && !['orb.png', 'blade.png'].includes(file)) {
+    if (file.endsWith('.png') && !['orb.png', 'blade.png', 'title.png'].includes(file)) {
       images[file.slice(0, -4)] = dataURL('assets/' + file)
     }
   }

@@ -1,3 +1,5 @@
+import { stainedGlass, shaft, border, cobweb } from './ornaments.js'
+import { heroModel } from './hero.js'
 import { roomTextures } from './rooms.js'
 import * as T from 'three'
 import { spriteURL } from './assets.js'
@@ -35,6 +37,10 @@ async function textures() {
   })
   const t = {
     ...roomTextures(),
+    glass: stainedGlass(),
+    rays: shaft(),
+    border: border(),
+    web: cobweb(),
     shadow,
     glow: halo(),
     seal: seal(),
@@ -70,7 +76,7 @@ const ndc = (v) => ({ x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * 
 export async function createView(canvas, g, settings) {
   const renderer = new T.WebGLRenderer({
     canvas,
-    alpha: false,
+    alpha: true,
     antialias: false,
     powerPreference: 'high-performance',
   })
@@ -79,6 +85,65 @@ export async function createView(canvas, g, settings) {
   scene.background = new T.Color(0x10081f)
   scene.fog = new T.FogExp2(0x230e40, 0.036)
   const tex = await textures()
+  let mode = 'home',
+    stage,
+    player,
+    spinTo = 0,
+    swing = 0,
+    spell = 0,
+    foot = 1
+  const pivot = vec(),
+    showroom = new T.Scene()
+  const showcase = new T.PerspectiveCamera(35, 1, 0.1, 18)
+  const sealMat = new T.MeshBasicMaterial({
+    map: tex.seal,
+    color: 0xce74ff,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  })
+  const base = new T.Mesh(new T.PlaneGeometry(3.65, 3.65), sealMat)
+  base.rotation.x = -pi / 2
+  showroom.add(base)
+  const shade = new T.Mesh(
+    new T.PlaneGeometry(2.22, 1.38),
+    new T.MeshBasicMaterial({ map: tex.shadow, color: 0x050012, transparent: true, depthWrite: false }),
+  )
+  shade.rotation.x = -pi / 2
+  shade.position.y = 0.043
+  function stop() {
+    mode = 'home'
+    hall?.dispose()
+    hall = null
+    player?.dispose()
+    player = null
+    shade.removeFromParent()
+    characters.forEach(disposeCharacter)
+    characters = []
+    for (const b of bursts) {
+      scene.remove(b)
+      b.material.dispose()
+    }
+    bursts.length = 0
+    document.querySelector('#labels').replaceChildren()
+    canvas.style.cursor = 'default'
+  }
+  function preview(hero, container) {
+    const starting = mode !== 'create'
+    if (starting) stop()
+    const angle = starting ? Math.PI + 0.32 : player.root.rotation.y
+    if (starting) spinTo = angle
+    player?.dispose()
+    player = heroModel(hero)
+    mode = 'create'
+    stage = container
+    stage.append(canvas)
+    shade.visible = true
+    showroom.add(player.root, shade)
+    player.root.rotation.y = angle
+    resize()
+    startFrames()
+  }
   let frames = 0,
     slow = 0,
     quality = 1
@@ -112,6 +177,7 @@ export async function createView(canvas, g, settings) {
   const seeds = Array.from({ length: count }, () => [Math.random(), Math.random(), Math.random()])
   const bursts = []
   function dust(t) {
+    particles.visible = motion()
     for (let i = 0; i < count; i++) {
       const [a, b, c] = seeds[i],
         p = hall.burn[i % hall.burn.length]
@@ -208,23 +274,74 @@ export async function createView(canvas, g, settings) {
     c.shadow.material.dispose()
   }
   function floor() {
-    if (hall) hall.dispose()
-    characters.forEach(disposeCharacter)
+    stop()
+    document.querySelector('#game').prepend(canvas)
+    mode = 'play'
+    player = heroModel(g.hero)
+    player.root.scale.multiplyScalar(0.88)
+    scene.add(player.root, shade)
     hall = buildDungeon(scene, g, tex)
     characters = g.units.map(spawn)
     yaw = (-g.dir * pi) / 2
-    camera.position.set(g.x * TILE, 1.62, g.z * TILE)
+    pivot.set(g.x * TILE, 0, g.z * TILE)
     camera.rotation.order = 'YXZ'
     camera.rotation.y = yaw
     focus = null
+    bob = knock = spell = swing = 0
+    resize()
+    startFrames()
   }
   function resize() {
-    const aspect = innerWidth / innerHeight
+    const staging = mode === 'create'
+    const width = staging ? stage.clientWidth : innerWidth
+    const height = staging ? stage.clientHeight : innerHeight
+    if (!width || !height) return
+    const aspect = width / height
     camera.aspect = aspect
-    camera.fov = Math.max(58, Math.min(86, (2 * Math.atan(1.02 / aspect) * 180) / pi))
+    camera.fov = settings.thirdPerson
+      ? T.MathUtils.clamp(91 - 17 * aspect, 61, 84)
+      : Math.max(58, Math.min(86, (2 * Math.atan(1.02 / aspect) * 180) / pi))
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(quality * Math.min(devicePixelRatio, 1.2, 1680 / innerWidth))
-    renderer.setSize(innerWidth, innerHeight, false)
+    showcase.aspect = aspect
+    showcase.position.set(0, 1.95, 4.95)
+    showcase.lookAt(0, 1.145, 0)
+    showcase.updateProjectionMatrix()
+    renderer.setPixelRatio(quality * Math.min(devicePixelRatio, staging ? 2 : 1.35, 1800 / width))
+    renderer.setSize(width, height, false)
+  }
+  function follow(k, t) {
+    pivot.x = lerp(pivot.x, g.x * TILE, k)
+    pivot.z = lerp(pivot.z, g.z * TILE, k)
+    camera.rotation.y = lerp(camera.rotation.y, yaw, k)
+    const y = camera.rotation.y
+    const third = settings.thirdPerson
+    player.root.visible = shade.visible = third
+    const bounce = motion() ? Math.sin(bob * pi) : 0
+    const hit = motion() ? Math.sin(knock * pi) : 0
+    if (third) {
+      const tall = camera.aspect < 0.9
+      const back = tall ? 3.87 : 4.64
+      camera.position.set(
+        pivot.x + Math.sin(y) * back,
+        (tall ? 3.99 : 4.38) + 0.045 * bounce,
+        pivot.z + Math.cos(y) * back,
+      )
+      camera.rotation.x = (tall ? -0.45 : -0.383) + 0.035 * hit
+      player.root.position.copy(pivot)
+      player.root.rotation.y = y
+      player.pose(
+        t,
+        foot * bounce,
+        motion() ? Math.sin(swing * pi) : 0,
+        motion() ? Math.sin(spell * pi) : 0,
+        hit,
+      )
+      shade.position.set(pivot.x, 0.045, pivot.z)
+    } else {
+      camera.position.set(pivot.x, 1.62 + 0.062 * bounce + 0.006 * Math.sin(t * 1.9), pivot.z)
+      camera.rotation.x = -0.048 + 0.044 * hit
+    }
+    camera.updateMatrixWorld()
   }
   function updateCharacters(dt, t) {
     for (let i = characters.length - 1; i >= 0; i--) {
@@ -248,16 +365,10 @@ export async function createView(canvas, g, settings) {
       c.z = lerp(c.z ?? m.position.z, u.z * TILE, k)
       const dx = g.x - u.x,
         dz = g.z - u.z
-      m.position.set(
-        c.x + lunge * dx,
-        c.floating + (fly ? 0.137 * Math.sin(phase) : 0),
-        c.z + lunge * dz,
-      )
+      m.position.set(c.x + lunge * dx, c.floating + (fly ? 0.137 * Math.sin(phase) : 0), c.z + lunge * dz)
       m.rotation.order = 'YXZ'
       m.rotation.y = camera.rotation.y
-      m.rotation.z = motion()
-        ? Math.sin(phase) * (fly ? 0.061 : 0.01) + Math.sin(c.hit * pi * 3) * 0.09
-        : 0
+      m.rotation.z = motion() ? Math.sin(phase) * (fly ? 0.061 : 0.01) + Math.sin(c.hit * pi * 3) * 0.09 : 0
       m.scale.set(c.w * (1 - breath) * factor, c.h * (1 + breath) * factor, 1)
       m.material.color.set(u.frozen ? 0x72eaff : 0xffffff)
       if (c.hit > 0.4) m.material.color.multiplyScalar(2.5)
@@ -271,8 +382,11 @@ export async function createView(canvas, g, settings) {
       const top = m.position.clone()
       top.y += m.scale.y
       const screen = top.project(camera)
+      m.visible = s.visible = !settings.thirdPerson || hall.inFront(m.position)
       const visible =
+        m.visible &&
         screen.z < 1 &&
+        screen.z > -1 &&
         Math.abs(screen.x) < 1.12 &&
         (u.boss || screen.y < 1) &&
         distance(u, g) < 7 &&
@@ -284,8 +398,7 @@ export async function createView(canvas, g, settings) {
           const { x, y } = ndc(screen)
           const left = Math.max(46, Math.min(innerWidth - 46, x))
           const title = document.getElementById('location')
-          const showTitle =
-            !title.classList.contains('quiet') || title.querySelector('.boss:not([hidden])')
+          const showTitle = !title.classList.contains('quiet') || title.querySelector('.boss:not([hidden])')
           const bottom = Math.max(showTitle ? title.getBoundingClientRect().bottom + 40 : 54, y - 9)
           tag.style.transform = 'translate(-50%, -100%) translate(' + left + 'px, ' + bottom + 'px)'
         }
@@ -293,13 +406,24 @@ export async function createView(canvas, g, settings) {
       }
     }
   }
+  let running = false
+  function startFrames() {
+    if (running) return
+    running = true
+    last = performance.now()
+    requestAnimationFrame(render)
+  }
   function render(ms) {
+    if (mode === 'home') {
+      running = false
+      return
+    }
     if (document.querySelector('dialog[open]')) {
       last = ms
       requestAnimationFrame(render)
       return
     }
-    if (frames++ < 90 && ms - last > 47 && ++slow === 30) {
+    if (mode === 'play' && frames++ < 90 && ms - last > 47 && ++slow === 30) {
       quality = 0.75
       resize()
     }
@@ -310,13 +434,18 @@ export async function createView(canvas, g, settings) {
     const k = motion() ? 1 - Math.exp(-dt * 18) : 1
     bob = Math.max(0, bob - dt * 3.5)
     knock = Math.max(0, knock - dt * 4.5)
-    camera.position.x = lerp(camera.position.x, g.x * TILE, k)
-    camera.position.z = lerp(camera.position.z, g.z * TILE, k)
-    camera.position.y = 1.62 + (motion() ? 0.062 * Math.sin(bob * pi) + 0.006 * Math.sin(t * 1.9) : 0)
-    camera.rotation.y = lerp(camera.rotation.y, yaw, k)
-    camera.rotation.x = -0.048 + (motion() ? 0.044 * Math.sin(knock * pi) : 0)
-    camera.updateMatrixWorld()
-    hall.update(t, camera.position)
+    if (mode === 'create') {
+      player.root.rotation.y = lerp(player.root.rotation.y, spinTo, k)
+      player.pose(t)
+      base.rotation.z = t * 0.16
+      renderer.render(showroom, showcase)
+      requestAnimationFrame(render)
+      return
+    }
+    swing = Math.max(0, swing - dt * 3.1)
+    spell = Math.max(0, spell - dt * 2.3)
+    follow(k, t)
+    hall.update(t, camera.position, settings.thirdPerson ? pivot : null, camera.rotation.y)
     updateCharacters(dt, t)
     dust(time)
     renderer.render(scene, camera)
@@ -332,7 +461,7 @@ export async function createView(canvas, g, settings) {
     for (const { object } of hits) {
       const c = characters.find((c) => c.model === object)
       const p = hall.pickups.find((p) => p.sprite === object)
-      if (c && !c.dying && clear(g, c.unit, g)) return c
+      if (c && c.model.visible && !c.dying && clear(g, c.unit, g)) return c
       if (p && p.sprite.visible && clear(g, p.item, g)) return p
     }
     return null
@@ -365,7 +494,12 @@ export async function createView(canvas, g, settings) {
       const c = characters.find((o) => o.unit.uid === fx.uid)
       if (fx.kind === 'turn')
         yaw += Math.atan2(Math.sin((-g.dir * pi) / 2 - yaw), Math.cos((-g.dir * pi) / 2 - yaw))
-      if (fx.kind === 'step') bob = 1
+      if (fx.kind === 'step') {
+        bob = 1
+        foot *= -1
+      }
+      if (fx.kind === 'swing') swing = 1
+      if (['cast', 'frost', 'heal', 'goldstorm'].includes(fx.kind)) spell = 1
       if (fx.kind === 'descend') floor()
       if (fx.kind === 'ouch') {
         knock = 1
@@ -377,7 +511,7 @@ export async function createView(canvas, g, settings) {
         point.y += c.h * 0.6
         if (motion()) burst(point, colors[c.unit.type], list[0]?.kind === 'goldstorm')
         const { x, y } = ndc(point.project(camera))
-        if (motion()) impact(list[0]?.kind, x, y)
+        if (motion() && !settings.thirdPerson) impact(list[0]?.kind, x, y)
         if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) continue
         const label = document.createElement('b')
         label.className = 'damage'
@@ -391,11 +525,14 @@ export async function createView(canvas, g, settings) {
     }
   }
   window.addEventListener('resize', resize)
-  floor()
-  resize()
-  render(performance.now())
   return {
     effects,
+    preview,
+    stop,
+    resize,
+    spin(direction) {
+      spinTo += (direction * pi) / 2
+    },
     floor,
     pick,
     hover(x, y) {
