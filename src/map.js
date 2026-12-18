@@ -1,18 +1,31 @@
 import { id, clear } from './game.js'
 
+export function fitMap(cells, width, height) {
+  const xs = cells.map(([x]) => x),
+    zs = cells.map(([, z]) => z)
+  const left = Math.min(...xs),
+    right = Math.max(...xs)
+  const top = Math.min(...zs),
+    bottom = Math.max(...zs)
+  const scale = Math.floor(Math.min(width / (right - left + 3), height / (bottom - top + 3)))
+  return {
+    scale,
+    x: Math.round((width - (left + right) * scale) / 2),
+    y: Math.round((height - (top + bottom) * scale) / 2),
+  }
+}
 export function drawMap(canvas, g, full = false) {
   const ctx = canvas.getContext('2d')
   const { width: w, height: h } = canvas
-  const scale = full ? Math.floor(Math.min(w / 25, h / 19)) : 17
-  const x = Math.round(w / 2 - (full ? 0 : g.x) * scale),
-    y = Math.round(h / 2 + (full ? 6 : 1.4 - g.z) * scale)
+  const cells = Object.keys(g.tiles).map((s) => s.split(',').map(Number))
+  const { x, y, scale } = full
+    ? fitMap(cells, w, h)
+    : { x: w / 2 - g.x * 17, y: h / 2 + Math.round((1.4 - g.z) * 17), scale: 17 }
   const rect = (a, b, r, color) => {
     ctx.fillStyle = color
     ctx.fillRect(Math.round(x + a * scale - r / 2), Math.round(y + b * scale - r / 2), r, r)
   }
   ctx.clearRect(0, 0, w, h)
-  const cells = Object.keys(g.tiles).map((s) => s.split(',').map(Number))
-  // Show room outlines on the full map. Contents are revealed by exploration.
   if (full) for (const [a, b] of cells) rect(a, b, scale - 1, '#2c223e')
   const visible = cells.filter(([a, b]) => g.seen[id(a, b)])
   for (const [a, b] of visible) rect(a, b, scale + 4, '#876d9d')
@@ -20,12 +33,37 @@ export function drawMap(canvas, g, full = false) {
     rect(a, b, scale, '#35294d')
     rect(a, b, scale - 1, '#4e3c67')
   }
-  for (const p of g.loot)
-    if (g.seen[id(p.x, p.z)] || (full && p.type === 'key'))
-      rect(p.x, p.z, scale * 0.53, p.type === 'potion' ? '#84f4da' : '#ffce56')
+  for (const p of g.traps || []) {
+    if (!g.seen[id(p.x, p.z)]) continue
+    ctx.save()
+    ctx.translate(x + p.x * scale, y + p.z * scale)
+    ctx.rotate(Math.PI / 4)
+    ctx.fillStyle = '#ff883e'
+    ctx.fillRect(-0.27 * scale, -0.27 * scale, scale * 0.54, scale * 0.54)
+    ctx.restore()
+  }
+  for (const p of g.loot) {
+    if (!g.seen[id(p.x, p.z)] && !(full && p.type === 'key')) continue
+    if (p.type === 'key') {
+      // A distinct key silhouette separates the objective from treasure.
+      ctx.save()
+      ctx.translate(x + p.x * scale, y + p.z * scale)
+      ctx.rotate(Math.PI / 4)
+      ctx.scale(scale / 14, scale / 14)
+      ctx.fillStyle = '#ffe581'
+      ctx.fillRect(-5, -8, 10, 8)
+      ctx.fillRect(-2, 0, 4, 9)
+      ctx.fillRect(0, 5, 6, 4)
+      ctx.fillStyle = '#36244b'
+      ctx.fillRect(-2, -6, 4, 4)
+      ctx.restore()
+    } else {
+      rect(p.x, p.z, scale * 0.55, ['spring', 'potion'].includes(p.type) ? '#84f4da' : '#ffce56')
+    }
+  }
   for (const u of g.units)
     if ((g.seen[id(u.x, u.z)] && clear(g, g, u)) || (full && u.boss))
-      rect(u.x, u.z, Math.round(scale * 0.42), '#ff4d60')
+      rect(u.x, u.z, Math.round(scale * (u.boss ? 0.75 : 0.44)), '#ff4d60')
   if (!g.boss) {
     rect(g.gate.x, g.gate.z, scale * 0.72, g.key ? '#6cfff1' : '#db76ff')
     rect(g.gate.x, g.gate.z, scale * 0.38, '#2e1d48')

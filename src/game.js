@@ -1,3 +1,5 @@
+import { generate, chambers, id, roomAt } from './generate.js'
+export { id, random } from './generate.js'
 // One tile is one move. Orientation is independent of the turn clock.
 export const dirs = [
   [0, -1],
@@ -23,14 +25,7 @@ export const gifts = [
   ['bolt', 'Black Star', 'Spells deal 3 more damage. Gain 3 max mana.'],
   ['potion', 'Vital Blood', 'Gain 8 max health and heal 16 HP.'],
 ]
-export const id = (x, z) => x + ',' + z
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export function random(seed) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-}
 export function newGame(seed = Math.floor(Math.random() * 4294967296)) {
   const g = {
     seed,
@@ -56,76 +51,17 @@ export function newGame(seed = Math.floor(Math.random() * 4294967296)) {
   return g
 }
 function makeFloor(g) {
-  const rand = random(g.seed + 997 * g.floor)
-  const roll = (n) => Math.floor(n * rand())
-  const tiles = {},
-    units = [],
-    loot = [],
-    rooms = []
-  const carve = (x, z) => {
-    tiles[id(x, z)] = true
-  }
-  const room = (x, z, w, d) => {
-    const r = { x, z, w, d }
-    rooms.push(r)
-    for (let a = x - w; a <= x + w; a++) for (let b = z - d; b <= z + d; b++) carve(a, b)
-    return r
-  }
-  const passage = (a, b, axis) => {
-    const other = axis === 'x' ? 'z' : 'x'
-    const p = { ...a }
-    const walk = (which, dest) => {
-      while (p[which] !== dest) {
-        p[which] += Math.sign(dest - p[which])
-        carve(p.x, p.z)
-      }
-    }
-    walk(axis, Math.round((a[axis] + b[axis]) / 2))
-    walk(other, b[other])
-    walk(axis, b[axis])
-  }
-  const foe = (type, x, z, boss = false) => {
-    const hp = monsters[type].hp + 2 * (g.floor - 1) + (boss ? 48 : 0)
-    units.push({ type, x, z, hp, max: hp, boss, frozen: 0, awake: false, uid: units.length })
-  }
-  // A recognizable entry hall and two routes around a ring of irregular vaults.
-  room(0, -2, 2, 2)
-  for (let x = -2; x <= 2; x++) carve(x, 1)
-  const shrine = room(roll(3) - 1, -11 - roll(3), 2, 2)
-  const side = roll(2) ? 1 : -1
-  for (const s of [-1, 1]) {
-    const near = room(s * (7 + roll(3)), -2 + roll(3), 1 + roll(2), 1 + roll(2))
-    const far = room(s * (7 + roll(3)), -10 - roll(3), 1 + roll(2), 1 + roll(2))
-    passage({ x: 0, z: -3 }, near, 'x')
-    passage(near, far, 'z')
-    passage(far, shrine, 'x')
-    loot.push({ x: near.x + s, z: near.z, type: 'chest' }, { x: far.x, z: far.z - 1, type: 'potion' })
-    foe(roll(2) ? 'skeleton' : 'slime', near.x, near.z)
-    foe(roll(2) ? 'bat' : 'skeleton', far.x, far.z)
-    if (s === side || g.floor >= 3) foe('eye', far.x - s, far.z + 1)
-    if (g.floor > 1) foe('bat', near.x, near.z + 1)
-  }
-  const flank = g.floor % 2 ? 1 : -1
-  foe(['slime', 'bat', 'skeleton', 'eye', 'eye'][g.floor - 1], 0, -2)
-  foe(g.floor > 2 ? 'slime' : 'bat', -flank, -3)
-  foe(g.floor === 5 ? 'eye' : 'skeleton', flank, -3)
-  loot.push({ type: 'chest', x: -flank, z: -2 })
   const boss = g.floor === floors.length
-  foe(boss ? 'eye' : 'skeleton', shrine.x, shrine.z + 1, boss)
-  if (g.floor > 1) foe('eye', shrine.x - 1, shrine.z)
-  if (!boss) loot.push({ type: 'key', x: shrine.x, z: shrine.z })
   Object.assign(g, {
+    ...generate(g.seed, g.floor, boss, monsters),
     x: 0,
     z: 0,
     dir: 0,
-    units,
-    loot,
-    tiles,
-    rooms,
     seen: {},
     key: false,
     gate: { x: 0, z: -4 },
     boss,
+    visited: {},
   })
   reveal(g)
   log(g, 'You enter ' + floors[g.floor - 1] + '.', 'violet')
@@ -185,12 +121,42 @@ function collect(g, fx) {
   } else if (item.type === 'potion') {
     g.potions++
     log(g, 'Found a healing potion.', 'heal')
+  } else if (item.type === 'sword') {
+    g.power++
+    log(g, 'Forge steel! +1 sword damage.', 'gold')
+  } else if (item.type === 'scroll') {
+    g.magic++
+    g.maxMp += 2
+    g.mp = g.maxMp
+    log(g, 'Arcane scroll! +1 magic, +2 max mana.', 'ice')
+  } else if (item.type === 'spring') {
+    g.hp = Math.min(g.maxHp, g.hp + 12)
+    g.mp = g.maxMp
+    fx.push({ kind: 'heal' })
+    log(g, 'Moonwell restores health and mana.', 'heal')
+  } else if (item.type === 'coin') {
+    g.gold += 15
+    log(g, 'Found a purse of 15 gold.', 'gold')
   } else {
     g.potions++
     g.gold += 20
     g.mp = g.maxMp
     log(g, '+20 gold, +1 potion, mana filled!', 'gold')
   }
+}
+function triggerRune(g, actor, fx) {
+  const trap = g.traps?.find((p) => p.x === actor.x && p.z === actor.z)
+  if (!trap) return
+  g.traps.splice(g.traps.indexOf(trap), 1)
+  if (actor !== g) {
+    log(g, 'A foe steps on a blood rune!', 'gold')
+    hurt(g, actor, 12, fx)
+    return
+  }
+  g.hp = Math.max(0, g.hp - 4)
+  log(g, 'Blood rune! You lose 4 HP.', 'hurt')
+  fx.push({ kind: 'ouch', amount: 4 })
+  if (!g.hp) g.status = 'dead'
 }
 function enemyTurn(g, fx) {
   // Build a distance field once for all pursuing monsters.
@@ -204,7 +170,7 @@ function enemyTurn(g, fx) {
         queue.push([x + a, z + b])
       }
     }
-  for (const u of g.units) {
+  for (const u of [...g.units]) {
     if (u.frozen > 0) {
       u.frozen--
       continue
@@ -235,7 +201,11 @@ function enemyTurn(g, fx) {
           best = d
         }
       }
-      if (dest) Object.assign(u, dest)
+      if (dest) {
+        Object.assign(u, dest)
+        triggerRune(g, u, fx)
+        if (g.status === 'won') return
+      }
     }
   }
 }
@@ -280,7 +250,13 @@ export function act(g, action, uid) {
       g.x = x
       g.z = z
       fx.push({ kind: 'step' })
+      const room = roomAt(g)
+      if (room?.kind && room.kind !== 'entry' && !g.visited[id(room.x, room.z)]) {
+        g.visited[id(room.x, room.z)] = true
+        log(g, chambers[room.kind].name + ' discovered.', 'violet')
+      }
       collect(g, fx)
+      triggerRune(g, g, fx)
       reveal(g)
     }
   } else if (action === 'strike' || action === 'bolt') {
@@ -324,7 +300,7 @@ export function act(g, action, uid) {
   } else return fx
   g.turn++
   if (!['bolt', 'frost'].includes(action)) g.mp = Math.min(g.maxMp, g.mp + (action === 'wait' ? 3 : 1))
-  if (g.status === 'won') return fx
+  if (g.status !== 'play') return fx
   if (distance(g, g.gate) === 0 && !g.boss) {
     if (g.key) {
       g.floor++

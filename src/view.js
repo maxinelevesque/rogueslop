@@ -1,3 +1,4 @@
+import { roomTextures } from './rooms.js'
 import * as T from 'three'
 import { spriteURL } from './assets.js'
 import { canvasMap, fireFrames, halo, seal, standard } from './art.js'
@@ -20,6 +21,9 @@ async function textures() {
     'potion',
     'key',
     'coin',
+    'sword',
+    'scroll',
+    'frost',
   ]
   const shadow = canvasMap(96, 96, (c) => {
     const grad = c.createRadialGradient(48, 48, 0, 48, 48, 48)
@@ -29,7 +33,14 @@ async function textures() {
     c.fillStyle = grad
     c.fillRect(0, 0, 96, 96)
   })
-  const t = { shadow, glow: halo(), seal: seal(), banner: standard(), fire: fireFrames() }
+  const t = {
+    ...roomTextures(),
+    shadow,
+    glow: halo(),
+    seal: seal(),
+    banner: standard(),
+    fire: fireFrames(),
+  }
   t.blueFire = t.fire.map((frame) =>
     canvasMap(30, 52, (c) => {
       c.filter = 'hue-rotate(175deg)'
@@ -272,10 +283,10 @@ export async function createView(canvas, g, settings) {
         if (!u.boss) {
           const { x, y } = ndc(screen)
           const left = Math.max(46, Math.min(innerWidth - 46, x))
-          const bottom = Math.max(
-            document.getElementById('location').getBoundingClientRect().bottom + 40,
-            y - 9,
-          )
+          const title = document.getElementById('location')
+          const showTitle =
+            !title.classList.contains('quiet') || title.querySelector('.boss:not([hidden])')
+          const bottom = Math.max(showTitle ? title.getBoundingClientRect().bottom + 40 : 54, y - 9)
           tag.style.transform = 'translate(-50%, -100%) translate(' + left + 'px, ' + bottom + 'px)'
         }
         tag.lastChild.firstChild.style.width = (100 * u.hp) / u.max + '%'

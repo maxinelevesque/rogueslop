@@ -1184,3 +1184,31 @@ dialog:has(#atlas) {
     margin-top: 5px;
   }
 }
+
+/* The boss bar lives in the header too. Never hide an active boss. */
+#location,
+#feed {
+  transition: opacity 0.16s ease-out;
+}
+#location.quiet:not(:has(.boss:not([hidden]))) {
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+#hud #feed.quiet:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity 0.7s ease,
+    visibility 0s 0.7s;
+}
+.still #location,
+.still #hud #feed {
+  transition: none !important;
+}
+.trap {
+  color: #ff985b;
+}
+dialog:has(#atlas) .legend {
+  font-size: clamp(1rem, 4.6vw, 1.35rem);
+}
