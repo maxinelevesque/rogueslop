@@ -145,8 +145,7 @@ function run(seed) {
       .sort((a, b) => distance(a, g) - distance(b, g))
     const target = near[0]
     if (g.hp < 14 && g.potions) act(g, 'potion')
-    else if (g.mp >= 5 && near.some((u) => !u.frozen) && (near.length > 1 || target.boss))
-      act(g, 'frost')
+    else if (g.mp >= 5 && near.some((u) => !u.frozen) && (near.length > 1 || target.boss)) act(g, 'frost')
     else if (target && (g.mp >= 3 || distance(g, target) <= 2)) {
       if (!targets(g, 7).includes(target)) act(g, 'right')
       else act(g, distance(g, target) <= 2 ? 'strike' : 'bolt', target.uid)
@@ -184,4 +183,18 @@ test('Goldstorm needs funds and damages only enemies within reach', () => {
     outside.map((u) => u.hp),
     hp,
   )
+})
+
+test('tapping can target a visible foe beside the hero without auto-targeting sideways or behind', () => {
+  const g = newGame(888)
+  const side = g.units[0],
+    behind = g.units[1]
+  Object.assign(side, { x: 1, z: 0 })
+  Object.assign(behind, { x: 0, z: 1 })
+  g.units = [side, behind]
+  assert.equal(act(g, 'strike')[0].kind, 'miss')
+  assert.equal(act(g, 'bolt', behind.uid)[0].kind, 'miss')
+  assert.equal(act(g, 'bolt', side.uid)[0].kind, 'cast')
+  assert.equal(g.kills, 1)
+  assert.equal(g.turn, 1)
 })

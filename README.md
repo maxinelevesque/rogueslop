@@ -1,6 +1,6 @@
 # Rogueslop • The Undercrypt
 
-A first-person, turn-based dungeon crawler built with Three.js. The architecture is 3D, with pixel-art enemies, a spellcasting gauntlet, a rune sword and a synth soundtrack. All game assets are served locally.
+A turn-based 3D dungeon crawler built with Three.js. Follow an animated hero in third person or switch to the first-person gauntlet and rune sword. Explore five floors with pixel-art enemies, magic and a synth soundtrack. All game assets are served locally.
 
 ## Run locally
 
@@ -16,12 +16,27 @@ After rebuilding, run `sh hosting/install.sh` from the project root to update th
 
 For a new installation, add the private route once with `tailscale serve --bg --https=10443 http://127.0.0.1:17383` after checking that the port is free. To remove only this route, use `tailscale serve --https=10443 off`. To disable and unload the local host, use `launchctl disable gui/$(id -u)/net.rogueslop.undercrypt` and `launchctl bootout gui/$(id -u)/net.rogueslop.undercrypt`.
 
+## Heroes and saves
+
+Select **New game** to name a hero, choose a class and pick one of six cloak colors. Rotate the model with the arrows. The default name is Ash. Each class has the same actions and a different starting build.
+
+| Hero | HP | Mana | Blade | Void Bolt |
+| --- | ---: | ---: | ---: | ---: |
+| Knight | 30 | 12 | 6 | 9 |
+| Arcanist | 24 | 18 | 4 | 12 |
+| Reaver | 34 | 8 | 8 | 7 |
+
+**Continue** resumes the last active hero. **Saved games** lets you switch among three slots. Each action saves automatically. In the dungeon, use **Settings → Save & return to title** to change heroes. Runs are local to this browser on this device. The tailnet host serves the game files and receives no saves. Clearing site data erases progress.
+
+The previous single save appears in slot one with the original stats, map and items intact. Starting a new hero fills an empty slot first. Replacing a slot requires confirmation and only takes effect when you enter the crypt. Death or victory ends that hero’s run.
+
 ## Survive the crypt
 
 Follow either side passage to the north vault, grab the golden key, then walk onto the round portal in the entry hall. On floor five, defeat the Last Iris. Explore for treasure and level up to choose permanent bonuses for the current run.
 
 | Input | Action |
 | --- | --- |
+| V | Switch between third and first person |
 | W A S D | Move forward, strafe left, retreat, strafe right |
 | Q / E or left / right arrows | Turn without spending a turn |
 | Space or 1 | Strike up to two tiles ahead |
@@ -33,19 +48,22 @@ Follow either side passage to the north vault, grab the golden key, then walk on
 | I / M / L | Inventory, map, adventure log |
 | ? / Esc | Instructions, settings, or close a panel |
 
+On a phone, the left pad moves and turns. The two curved arrows turn you. On the right, the top row casts Frost Nova and Void Bolt. The bottom row holds potions and the sword. Tap the portrait for inventory, resting and Goldstorm, the minimap for the full floor, or the gear for sound, camera, motion and saves.
+
 Walk into an adjacent enemy to attack. Click or tap a monster to strike it or cast a bolt at range. Tap empty ground to advance. Swipe to move or turn, or use the touch controls. Walk onto a treasure tile to collect it.
 
 Explore the side wings to find the Cinder Forge for extra sword damage, the Forbidden Archive for stronger magic, and a Moonwell to heal and refill mana. Search the Gilded Hoard, Bone Chapel, Bat Roost, and Amethyst Grotto for supplies. Orange diamonds on the map mark one-use blood runes. They deal 4 damage to you or 12 to a monster. You can lure pursuers onto them.
 
 The floor title fades after arrival and the message feed clears after a pause. Tap the map for your location or go to Settings → Adventure log for earlier messages. Toggle “Fade titles and messages” in Settings to keep them on screen.
 
-Each valid action gives enemies a turn. Open panels and turns in place cost nothing. The game saves in the current browser after every action. Death ends a run. Starting over replaces the saved run.
+Each valid action gives enemies a turn. Opening panels, turning in place and changing the camera cost nothing.
 
 ## Source
 
 - [Game rules and progression](src/game.js) and [floor generation](src/generate.js)
 - [World geometry and materials](src/dungeon.js)
-- [Renderer and combat effects](src/view.js)
+- [Renderer](src/view.js), [hero models](src/hero.js), [architectural details](src/ornaments.js)
+- [Classes, appearance and save slots](src/saves.js)
 - [Procedural art](src/art.js), [room textures](src/rooms.js) and [original asset prompts](ART.md)
 - [Interface](src/main.js), [map](src/map.js) and [audio](src/audio.js)
 - [Simulation tests](test/game.test.js)

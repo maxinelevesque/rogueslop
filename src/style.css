@@ -1,3 +1,4 @@
+@import './front.css';
 @font-face {
   font-family: Jacquard;
   src: url('./assets/fonts/jacquard-12-latin-400-normal.woff2') format('woff2');
@@ -210,7 +211,7 @@ svg {
   box-shadow: 0 0 0 2px var(--ink);
   padding: 0 9px 1px;
   font:
-    clamp(14px, 1.2vw, 20px)/1.2 Pixel,
+    clamp(14px, 1.2vw, 20px) / 1.2 Pixel,
     monospace;
   z-index: 3;
 }
@@ -248,7 +249,7 @@ svg {
   align-items: center;
   justify-content: center;
   font:
-    clamp(17px, 2.55vh, 28px)/1 VT,
+    clamp(17px, 2.55vh, 28px) / 1 VT,
     monospace;
   text-shadow:
     1px 2px #100819,
@@ -326,7 +327,7 @@ h1,
 h2,
 #curtain span {
   font:
-    normal clamp(38px, 4vw, 70px)/1 Jacquard,
+    normal clamp(38px, 4vw, 70px) / 1 Jacquard,
     serif;
   color: var(--cream);
   margin: 2px 0 0;
@@ -434,7 +435,7 @@ nav {
   left: -5px;
   top: -5px;
   z-index: 3;
-  font: clamp(16px, 1.28vw, 24px)/1 VT;
+  font: clamp(16px, 1.28vw, 24px) / 1 VT;
   padding: 1px 6px;
   background: #170f24;
   border: 1px solid var(--hi);
@@ -547,7 +548,7 @@ nav {
 }
 #hints kbd,
 .row kbd {
-  font: clamp(16px, 1.3vw, 22px)/1 VT;
+  font: clamp(16px, 1.3vw, 22px) / 1 VT;
   background: #241c32;
   box-shadow:
     0 2px #05010c,
@@ -1211,4 +1212,178 @@ dialog:has(#atlas) {
 }
 dialog:has(#atlas) .legend {
   font-size: clamp(1rem, 4.6vw, 1.35rem);
+}
+/* Leave the thumb areas for movement and combat. The portrait opens the bag. */
+@media (pointer: coarse), (max-width: 760px) {
+  :root {
+    --pad: clamp(46px, 14.4vw, 74px);
+    --skill: clamp(55px, 17.6vw, 85px);
+    --spacing: clamp(7px, 2.1vw, 13px);
+    --dock: calc(max(18px, 3.4dvh) + env(safe-area-inset-bottom));
+  }
+  #touch,
+  #belt {
+    bottom: var(--dock);
+    display: grid;
+    gap: var(--spacing);
+  }
+  #touch {
+    left: calc(var(--edge) + env(safe-area-inset-left));
+    right: auto;
+    grid-template-columns: repeat(3, var(--pad));
+    padding-bottom: calc(var(--skill) - var(--pad));
+  }
+  #touch .small {
+    width: var(--pad);
+    background: linear-gradient(#382951f2, #1c132bee);
+    color: #ffeabd;
+  }
+  #touch .small svg {
+    width: 53%;
+  }
+  #touch [data-action='forward'] {
+    --rim: #ce8d43;
+    --hi: #ffe399;
+    --lo: #8e4721;
+    color: #ffe49e;
+  }
+  #belt {
+    right: calc(var(--edge) + env(safe-area-inset-right));
+    left: auto;
+    translate: 0;
+    grid-template-columns: repeat(2, var(--skill));
+  }
+  #belt .slot {
+    width: var(--skill);
+    height: var(--skill);
+  }
+  #belt [data-action='strike'] {
+    grid-area: 2/2;
+  }
+  #belt [data-action='bolt'] {
+    grid-area: 1/2;
+  }
+  #belt [data-action='frost'] {
+    grid-area: 1/1;
+  }
+  #belt [data-action='potion'] {
+    grid-area: 2/1;
+  }
+  #belt [data-action='potion']:not(.needed) {
+    filter: saturate(0.6) brightness(0.77);
+  }
+  #belt .slot.chosen:after,
+  #sound,
+  #belt [data-action='bag'],
+  #stormCue {
+    display: none;
+  }
+  #feed {
+    bottom: calc(var(--dock) + 2 * var(--skill) + var(--spacing) + 14px);
+    max-width: 90vw;
+    left: 50%;
+    translate: -50%;
+    width: max-content;
+    align-items: center;
+    gap: 3px;
+    font-size: clamp(17px, 4.8vw, 21px);
+  }
+  #feed:before {
+    inset: -14px -35px;
+    background: radial-gradient(ellipse, #0d061ec2, transparent 76%);
+    mask-image: none;
+  }
+  #feed div:nth-last-child(3) {
+    display: none;
+  }
+  #hero,
+  #utilities {
+    top: calc(var(--edge) + env(safe-area-inset-top));
+  }
+  #hero {
+    left: calc(var(--edge) + env(safe-area-inset-left));
+  }
+  #utilities {
+    right: calc(var(--edge) + env(safe-area-inset-right));
+    gap: 10px;
+  }
+  #settings {
+    width: 46px;
+  }
+  #wealth.charged img:first-child {
+    filter: drop-shadow(0 0 6px #ffad09);
+  }
+  #wealth.charged:after {
+    content: '✦';
+    color: #ffe594;
+  }
+  #stats {
+    margin-left: 6px;
+  }
+  #portrait {
+    min-width: 48px;
+  }
+  #touch .small:active,
+  #belt .slot:active {
+    filter: brightness(1.6);
+    transform: scale(0.94);
+  }
+}
+@media (max-width: 370px) and (orientation: portrait) {
+  :root {
+    --edge: 10px;
+    --spacing: 6px;
+  }
+  #utilities {
+    gap: 8px;
+  }
+  #settings {
+    width: 44px;
+  }
+}
+@media (orientation: landscape) and (pointer: coarse), (orientation: landscape) and (max-width: 760px) {
+  :root {
+    --pad: clamp(44px, 13.8dvh, 76px);
+    --skill: clamp(48px, 15.4dvh, 84px);
+    --spacing: 9px;
+    --dock: max(14px, env(safe-area-inset-bottom));
+  }
+  #feed {
+    bottom: var(--dock);
+    max-width: 37vw;
+    font-size: clamp(16px, 4.7dvh, 21px);
+  }
+  #location {
+    top: calc(12px + env(safe-area-inset-top));
+  }
+  #portrait {
+    width: var(--pad);
+  }
+  #location h1 {
+    font-size: clamp(24px, 6.7dvh, 34px);
+  }
+  #settings {
+    width: 44px;
+  }
+}
+@media (max-width: 710px) and (orientation: landscape) {
+  #location {
+    top: 24%;
+  }
+  #feed {
+    max-width: 34vw;
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #wealth.no-key img[alt='Keys'],
+  #wealth.no-key #keys,
+  #wealth.no-key.no-gold {
+    display: none;
+  }
+  #wealth.charged {
+    min-height: 34px;
+  }
+  #belt .spent {
+    filter: grayscale(0.42) brightness(0.65);
+  }
 }

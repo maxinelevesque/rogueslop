@@ -91,10 +91,15 @@ export function log(g, text, tone = 'plain') {
 export function nameOf(u) {
   return u.boss ? 'The Last Iris' : monsters[u.type].name
 }
-export const targets = (g, range) => {
+export const targets = (g, range, aimed = false) => {
   const [x, z] = dirs[g.dir]
   return g.units
-    .filter((u) => (u.x - g.x) * x + (u.z - g.z) * z > 0 && distance(u, g) <= range && clear(g, u, g))
+    .filter((u) => {
+      // A side-on enemy can be tapped in the wide third-person view. Automatic
+      // targeting still picks a foe ahead, and neither can shoot behind a wall.
+      const ahead = (u.x - g.x) * x + (u.z - g.z) * z
+      return (ahead > 0 || (aimed && ahead === 0)) && distance(u, g) <= range && clear(g, u, g)
+    })
     .sort((a, b) => distance(a, g) - distance(b, g))
 }
 function hurt(g, u, damage, fx) {
@@ -266,7 +271,7 @@ export function act(g, action, uid) {
   } else if (action === 'strike' || action === 'bolt') {
     const bolt = action === 'bolt'
     if (bolt && g.mp < 3) return fail('Need 3 mana. Wait to recharge.')
-    const options = targets(g, bolt ? 7 : 2.01)
+    const options = targets(g, bolt ? 7 : 2.01, uid !== undefined)
     const u = uid === undefined ? options[0] : options.find((o) => o.uid === uid)
     if (!u) return fail(bolt ? 'No visible enemy ahead.' : 'Out of reach. Move closer.')
     if (bolt) g.mp -= 3

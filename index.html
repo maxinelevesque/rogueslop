@@ -7,12 +7,11 @@
     <title>Rogueslop • The Undercrypt</title>
     <link rel="icon" href="./assets/knight.png" />
     <link rel="stylesheet" href="./style.css" />
-    <link rel="preload" href="./assets/blade.png" as="image" />
-    <link rel="preload" href="./assets/orb.png" as="image" />
+    <link rel="preload" href="./assets/title.png" as="image" />
   </head>
-  <body>
+  <body class="home">
     <main id="game" aria-label="Rogueslop, a turn-based 3D dungeon crawler">
-      <canvas id="world" aria-label="First-person view of the dungeon"></canvas>
+      <canvas id="world" aria-label="3D dungeon view"></canvas>
       <div id="vignette"></div>
       <div id="labels"></div>
       <div id="arms" aria-hidden="true">
@@ -83,6 +82,69 @@
         </div>
         <div id="touch"></div>
       </section>
+      <section id="cover" aria-label="Title screen">
+        <div id="sparks" aria-hidden="true"></div>
+        <div id="opening">
+          <div class="mast">
+            <svg class="crest" viewBox="0 0 160 36" aria-hidden="true" shape-rendering="crispEdges">
+              <defs>
+                <g id="wing">
+                  <path
+                    fill="#aa5543"
+                    d="M7 10h50v3h7v3h5v6H55v-3H40v-3H19v-3H7zM31 19h20v3h10v4H45v-3H31z"
+                  />
+                  <path fill="#ffdc86" d="M4 8h51v3h7v3h5v5H55v-3H39v-3H16v-2H4zM29 17h22v3h9v3H44v-3H29z" />
+                </g>
+              </defs>
+              <use href="#wing" />
+              <use href="#wing" transform="translate(160 0) scale(-1 1)" />
+              <path fill="#ffd076" d="M80 0l6 9 14 9-14 9-6 9-6-9-14-9 14-9z" />
+              <path fill="#40183e" d="M64 18l16-10 16 10-16 10z" />
+              <path fill="#fff4bd" d="M67 18l13-7 13 7-13 7z" />
+              <path fill="#e22c6c" d="M75 13h10v10H75z" />
+              <path fill="#2a1030" d="M79 12h3v12h-3z" />
+            </svg>
+            <h1 data-copy="Rogueslop">Rogueslop</h1>
+            <div class="undertitle"><i></i>The Undercrypt<i></i></div>
+          </div>
+          <div id="menu"></div>
+        </div>
+      </section>
+      <section id="creator" hidden aria-label="Create your hero">
+        <div id="workshop">
+          <div id="figurine">
+            <div class="undertitle"><i></i><span id="slotName"></span><i></i></div>
+            <h2>Create your hero</h2>
+            <div id="stage">
+              <button data-action="spin-left" aria-label="Rotate left">‹</button>
+              <button data-action="spin-right" aria-label="Rotate right">›</button>
+            </div>
+          </div>
+          <form id="identity">
+            <label for="heroName">Name</label>
+            <input
+              id="heroName"
+              placeholder="Ash"
+              maxlength="16"
+              autocomplete="off"
+              autocapitalize="words"
+              spellcheck="false"
+            />
+            <div id="roles" role="group" aria-label="Class"></div>
+            <div id="specialty"></div>
+            <div id="attributes"></div>
+            <div class="palette">
+              <span>Cloak</span>
+              <div id="dyes" role="group" aria-label="Cloak color"></div>
+            </div>
+            <div class="embark">
+              <button type="button" class="back" data-action="home">Back</button>
+              <button type="submit" class="command primary" id="begin">Enter the crypt</button>
+            </div>
+          </form>
+        </div>
+      </section>
+      <p id="unsaved" role="alert" hidden>Storage unavailable. Progress is only saved in this tab.</p>
       <div id="curtain">
         <span>Rogueslop</span>
         <p>Lighting the crypt…</p>
