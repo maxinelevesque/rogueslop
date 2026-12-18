@@ -1,0 +1,395 @@
+import * as T from 'three'
+import { spriteURL } from './assets.js'
+import { canvasMap, fireFrames, halo, seal, standard } from './art.js'
+import { buildDungeon, TILE } from './dungeon.js'
+import { clear, distance, nameOf } from './game.js'
+
+async function textures() {
+  const loader = new T.TextureLoader()
+  const names = [
+    'floor',
+    'stone',
+    'slime',
+    'skeleton',
+    'eye',
+    'bat',
+    'candles',
+    'bones',
+    'crystal',
+    'chest',
+    'potion',
+    'key',
+    'coin',
+  ]
+  const shadow = canvasMap(96, 96, (c) => {
+    const grad = c.createRadialGradient(48, 48, 0, 48, 48, 48)
+    grad.addColorStop(0, '#fff')
+    grad.addColorStop(0.54, '#ffffffed')
+    grad.addColorStop(1, '#fff0')
+    c.fillStyle = grad
+    c.fillRect(0, 0, 96, 96)
+  })
+  const t = { shadow, glow: halo(), seal: seal(), banner: standard(), fire: fireFrames() }
+  t.blueFire = t.fire.map((frame) =>
+    canvasMap(30, 52, (c) => {
+      c.filter = 'hue-rotate(175deg)'
+      c.drawImage(frame.image, 0, 0)
+    }),
+  )
+  await Promise.all(
+    names.map(async (name) => {
+      const map = await loader.loadAsync(spriteURL(name))
+      map.magFilter = T.NearestFilter
+      if (name === 'floor' || name === 'stone') {
+        map.wrapS = map.wrapT = T.RepeatWrapping
+        map.anisotropy = 4
+      } else map.colorSpace = T.SRGBColorSpace
+      t[name] = map
+    }),
+  )
+  return t
+}
+const pi = Math.PI
+const dimensions = { slime: [1.54, 0], bat: [1.23, 1.69], eye: [1.66, 0.75], skeleton: [2.21, 0] }
+const colors = { slime: 0x61ff21, bat: 0xd744fc, eye: 0xff1853, skeleton: 0xffb470 }
+const lerp = T.MathUtils.lerp
+const vec = () => new T.Vector3()
+const ndc = (v) => ({ x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * innerHeight })
+
+export async function createView(canvas, g, settings) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    alpha: false,
+    antialias: false,
+    powerPreference: 'high-performance',
+  })
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(63, 1, 0.035, 55)
+  scene.background = new T.Color(0x10081f)
+  scene.fog = new T.FogExp2(0x230e40, 0.036)
+  const tex = await textures()
+  let frames = 0,
+    slow = 0,
+    quality = 1
+  let hall,
+    characters = [],
+    yaw = 0,
+    bob = 0,
+    knock = 0,
+    time = 0,
+    last = 0,
+    focus = null
+  const motion = () => settings.motion
+  const bits = new T.BufferGeometry()
+  const count = 370
+  const pos = new T.BufferAttribute(new Float32Array(count * 3), 3)
+  const col = new T.BufferAttribute(new Float32Array(count * 3), 3)
+  bits.setAttribute('position', pos)
+  bits.setAttribute('color', col)
+  const particles = new T.Points(
+    bits,
+    new T.PointsMaterial({
+      vertexColors: true,
+      size: 0.039,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+  )
+  particles.frustumCulled = false
+  scene.add(particles)
+  const seeds = Array.from({ length: count }, () => [Math.random(), Math.random(), Math.random()])
+  const bursts = []
+  function dust(t) {
+    for (let i = 0; i < count; i++) {
+      const [a, b, c] = seeds[i],
+        p = hall.burn[i % hall.burn.length]
+      const phase = (c + t * (a * 0.34 + 0.27)) % 1
+      if (i < 190) {
+        pos.setXYZ(
+          i,
+          p.x + (a - 0.5) * 0.48 + Math.sin(t * 2 + b * 25) * phase * 0.24,
+          p.y + phase * 1.54,
+          p.z + (b - 0.5) * 0.37,
+        )
+        const f = 1 - phase
+        col.setXYZ(i, p.cold ? 0.1 : f, p.cold ? f : 0.4 * f, p.cold ? 1 : 0.022)
+      } else {
+        pos.setXYZ(
+          i,
+          Math.floor(camera.position.x / 14) * 14 + (a - 0.5) * 21 + Math.cos(t * 0.55 + i) * 0.4,
+          (c * 5 + t * 0.14) % 5.8,
+          Math.round((camera.position.z - 4) / 14) * 14 + (b - 0.5) * 24,
+        )
+        const f = 0.48 + 0.43 * Math.sin(i + t * 2.1)
+        col.setXYZ(i, f, 0.42 * f, 0.82 * f)
+      }
+    }
+    pos.needsUpdate = col.needsUpdate = true
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const b = bursts[i],
+        age = t - b.born
+      if (age > 0.55) {
+        scene.remove(b)
+        b.material.dispose()
+        bursts.splice(i, 1)
+        continue
+      }
+      b.position.copy(b.origin).addScaledVector(b.velocity, age)
+      b.position.y -= 3.8 * age * age
+      if (b.material.map === tex.coin) b.material.rotation = age * 9
+      b.material.opacity = 1 - age / 0.55
+    }
+  }
+  function burst(point, color, shower) {
+    for (let i = 0; i < 18; i++) {
+      const b = new T.Sprite(
+        new T.SpriteMaterial(
+          shower
+            ? { map: tex.coin, transparent: true }
+            : { color, transparent: true, blending: T.AdditiveBlending },
+        ),
+      )
+      b.born = time
+      b.origin = point.clone()
+      b.velocity = vec().set(Math.random() * 4 - 2, Math.random() * 4 - 1, Math.random() * 4 - 2)
+      b.scale.setScalar(shower ? 0.23 : 0.065 + Math.random() * 0.066)
+      b.position.copy(point)
+      bursts.push(b)
+      scene.add(b)
+    }
+  }
+  function spawn(unit) {
+    const map = tex[unit.type]
+    const [height, floating] = dimensions[unit.type]
+    const h = unit.boss ? 2.95 : height,
+      w = (map.image.width / map.image.height) * h
+    const model = new T.Mesh(
+      new T.PlaneGeometry(1, 1).translate(0, 0.5, 0),
+      new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.12, depthWrite: false }),
+    )
+    model.position.set(unit.x * TILE, floating, unit.z * TILE)
+    const shadow = new T.Mesh(
+      new T.PlaneGeometry(w * 1.26, w * 0.6),
+      new T.MeshBasicMaterial({
+        map: tex.shadow,
+        color: 0x06000e,
+        transparent: true,
+        depthWrite: false,
+      }),
+    )
+    shadow.rotation.x = -pi / 2
+    shadow.renderOrder = -0.5
+    const tag = document.createElement('div')
+    tag.className = unit.boss ? 'target boss' : 'target'
+    tag.innerHTML = '<span></span><i><b></b></i>'
+    tag.firstChild.textContent = nameOf(unit)
+    document.querySelector(unit.boss ? '#location' : '#labels').append(tag)
+    scene.add(model, shadow)
+    return { unit, model, shadow, tag, w, h, floating, hit: 0, attack: 0, dying: false }
+  }
+  function disposeCharacter(c) {
+    scene.remove(c.model, c.shadow)
+    c.tag.remove()
+    c.model.geometry.dispose()
+    c.model.material.dispose()
+    c.shadow.geometry.dispose()
+    c.shadow.material.dispose()
+  }
+  function floor() {
+    if (hall) hall.dispose()
+    characters.forEach(disposeCharacter)
+    hall = buildDungeon(scene, g, tex)
+    characters = g.units.map(spawn)
+    yaw = (-g.dir * pi) / 2
+    camera.position.set(g.x * TILE, 1.62, g.z * TILE)
+    camera.rotation.order = 'YXZ'
+    camera.rotation.y = yaw
+    focus = null
+  }
+  function resize() {
+    const aspect = innerWidth / innerHeight
+    camera.aspect = aspect
+    camera.fov = Math.max(58, Math.min(86, (2 * Math.atan(1.02 / aspect) * 180) / pi))
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(quality * Math.min(devicePixelRatio, 1.2, 1680 / innerWidth))
+    renderer.setSize(innerWidth, innerHeight, false)
+  }
+  function updateCharacters(dt, t) {
+    for (let i = characters.length - 1; i >= 0; i--) {
+      const c = characters[i],
+        { model: m, shadow: s, unit: u, tag } = c
+      c.hit = Math.max(0, c.hit - dt * 3.4)
+      c.attack = Math.max(0, c.attack - dt * 3.5)
+      if (c.dying && !c.hit) {
+        disposeCharacter(c)
+        characters.splice(i, 1)
+        continue
+      }
+      const phase = motion() && !u.frozen ? t * 3 + u.uid * 1.7 : 0
+      const fly = u.type === 'bat' || u.type === 'eye',
+        jelly = u.type === 'slime'
+      const breath = Math.sin(phase) * (jelly ? 0.035 : 0.012)
+      const lunge = motion() ? Math.sin(pi * c.attack) * 0.53 : 0
+      const factor = c.dying ? c.hit : 1
+      const k = motion() ? 1 - Math.exp(-dt * 16) : 1
+      c.x = lerp(c.x ?? m.position.x, u.x * TILE, k)
+      c.z = lerp(c.z ?? m.position.z, u.z * TILE, k)
+      const dx = g.x - u.x,
+        dz = g.z - u.z
+      m.position.set(
+        c.x + lunge * dx,
+        c.floating + (fly ? 0.137 * Math.sin(phase) : 0),
+        c.z + lunge * dz,
+      )
+      m.rotation.order = 'YXZ'
+      m.rotation.y = camera.rotation.y
+      m.rotation.z = motion()
+        ? Math.sin(phase) * (fly ? 0.061 : 0.01) + Math.sin(c.hit * pi * 3) * 0.09
+        : 0
+      m.scale.set(c.w * (1 - breath) * factor, c.h * (1 + breath) * factor, 1)
+      m.material.color.set(u.frozen ? 0x72eaff : 0xffffff)
+      if (c.hit > 0.4) m.material.color.multiplyScalar(2.5)
+      s.position.set(c.x, 0.046, c.z)
+      if (!fly) {
+        const offset = 0.065
+        s.position.x += offset * (c.x - camera.position.x)
+        s.position.z += offset * (c.z - camera.position.z)
+      }
+      s.material.opacity = (fly ? 0.45 : 0.8) * factor
+      const top = m.position.clone()
+      top.y += m.scale.y
+      const screen = top.project(camera)
+      const visible =
+        screen.z < 1 &&
+        Math.abs(screen.x) < 1.12 &&
+        (u.boss || screen.y < 1) &&
+        distance(u, g) < 7 &&
+        clear(g, u, g) &&
+        !c.dying
+      tag.hidden = !(visible && (focus === c || u.hp < u.max || u.frozen || u.boss))
+      if (!tag.hidden) {
+        if (!u.boss) {
+          const { x, y } = ndc(screen)
+          const left = Math.max(46, Math.min(innerWidth - 46, x))
+          const bottom = Math.max(
+            document.getElementById('location').getBoundingClientRect().bottom + 40,
+            y - 9,
+          )
+          tag.style.transform = 'translate(-50%, -100%) translate(' + left + 'px, ' + bottom + 'px)'
+        }
+        tag.lastChild.firstChild.style.width = (100 * u.hp) / u.max + '%'
+      }
+    }
+  }
+  function render(ms) {
+    if (document.querySelector('dialog[open]')) {
+      last = ms
+      requestAnimationFrame(render)
+      return
+    }
+    if (frames++ < 90 && ms - last > 47 && ++slow === 30) {
+      quality = 0.75
+      resize()
+    }
+    const dt = Math.min(0.08, (ms - last) * 0.001)
+    last = ms
+    time += dt
+    const t = motion() ? time : 0
+    const k = motion() ? 1 - Math.exp(-dt * 18) : 1
+    bob = Math.max(0, bob - dt * 3.5)
+    knock = Math.max(0, knock - dt * 4.5)
+    camera.position.x = lerp(camera.position.x, g.x * TILE, k)
+    camera.position.z = lerp(camera.position.z, g.z * TILE, k)
+    camera.position.y = 1.62 + (motion() ? 0.062 * Math.sin(bob * pi) + 0.006 * Math.sin(t * 1.9) : 0)
+    camera.rotation.y = lerp(camera.rotation.y, yaw, k)
+    camera.rotation.x = -0.048 + (motion() ? 0.044 * Math.sin(knock * pi) : 0)
+    camera.updateMatrixWorld()
+    hall.update(t, camera.position)
+    updateCharacters(dt, t)
+    dust(time)
+    renderer.render(scene, camera)
+    requestAnimationFrame(render)
+  }
+  const ray = new T.Raycaster()
+  function pick(x, y) {
+    ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
+    const hits = ray.intersectObjects(
+      [...characters.map((c) => c.model), ...hall.pickups.map((p) => p.sprite)],
+      false,
+    )
+    for (const { object } of hits) {
+      const c = characters.find((c) => c.model === object)
+      const p = hall.pickups.find((p) => p.sprite === object)
+      if (c && !c.dying && clear(g, c.unit, g)) return c
+      if (p && p.sprite.visible && clear(g, p.item, g)) return p
+    }
+    return null
+  }
+  function impact(kind, x, y) {
+    if (!['cast', 'swing', 'frost'].includes(kind)) return
+    const element = document.createElement('div')
+    element.className = 'impact ' + kind
+    element.style.left = x + 'px'
+    element.style.top = y + 'px'
+    document.querySelector('#labels').append(element)
+    if (kind === 'cast') {
+      const arm = document.querySelector('#leftHand').getBoundingClientRect()
+      const dx = arm.left + 0.5 * arm.width - x,
+        dy = arm.top + 0.35 * arm.height - y
+      element.animate(
+        [
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.6)' },
+          { transform: 'translate(0,0) scale(1)', opacity: 1, offset: 0.5 },
+          { transform: 'translate(0,0) scale(2.4)', opacity: 0 },
+        ],
+        { duration: 360, fill: 'forwards' },
+      )
+    }
+    setTimeout(() => element.remove(), 420)
+  }
+  function effects(list) {
+    focus = null
+    for (const fx of list) {
+      const c = characters.find((o) => o.unit.uid === fx.uid)
+      if (fx.kind === 'turn')
+        yaw += Math.atan2(Math.sin((-g.dir * pi) / 2 - yaw), Math.cos((-g.dir * pi) / 2 - yaw))
+      if (fx.kind === 'step') bob = 1
+      if (fx.kind === 'descend') floor()
+      if (fx.kind === 'ouch') {
+        knock = 1
+        if (c) c.attack = 1
+      }
+      if (c && fx.kind === 'hit') {
+        c.hit = 1
+        const point = c.model.position.clone()
+        point.y += c.h * 0.6
+        if (motion()) burst(point, colors[c.unit.type], list[0]?.kind === 'goldstorm')
+        const { x, y } = ndc(point.project(camera))
+        if (motion()) impact(list[0]?.kind, x, y)
+        if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) continue
+        const label = document.createElement('b')
+        label.className = 'damage'
+        label.style.left = x + 'px'
+        label.style.top = y + 'px'
+        label.textContent = '−' + fx.amount
+        document.querySelector('#labels').append(label)
+        setTimeout(() => label.remove(), 750)
+      }
+      if (c && fx.kind === 'kill') c.dying = true
+    }
+  }
+  window.addEventListener('resize', resize)
+  floor()
+  resize()
+  render(performance.now())
+  return {
+    effects,
+    floor,
+    pick,
+    hover(x, y) {
+      focus = pick(x, y)
+      canvas.style.cursor = focus ? 'pointer' : 'default'
+    },
+  }
+}
