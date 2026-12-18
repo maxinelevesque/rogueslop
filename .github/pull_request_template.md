@@ -4,7 +4,7 @@
 
 ## How I checked it
 
-<!-- Include the result of npm run check. For a gameplay bug, give the seed, floor and steps. For UI changes, list the screen sizes and controls you tried. -->
+<!-- Run npm run verify:pr on the pushed commit and summarize any manual checks. For a gameplay bug, give the seed, floor and steps. For UI changes, list the screen sizes and controls you tried. -->
 
 ## Impact
 

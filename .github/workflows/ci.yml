@@ -1,10 +1,8 @@
 name: Rogueslop CI
 
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
+  # Keep hosted jobs opt-in until Actions capacity is available.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,5 +28,6 @@ jobs:
       - run: npm run check
       - name: Check hosting scripts without deploying
         run: |
+          sh -n scripts/verify-pr.sh
           sh -n hosting/install.sh
           node --check hosting/serve.mjs
