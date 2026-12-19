@@ -72,6 +72,10 @@ Follow either side passage to the north vault, grab the golden key, then walk on
 
 On a phone, the left pad moves and turns. The two curved arrows turn you. On the right, the top row casts Frost Nova and Void Bolt. The bottom row holds potions and the sword. Tap the portrait for inventory, resting and Goldstorm, the minimap for the full floor, or the gear for sound, camera, motion and saves.
 
+**Settings → Interface size** offers Compact, Auto and Large. Auto enlarges the controls, status bars and inventory when you unfold a phone or use a large touch screen. The choice is saved in this browser and applies to every hero.
+
+The third-person camera moves closer and looks down in tight corners. Turn or take a step into open space to pull the view back. Turn off **Motion effects** for instant turns and steps.
+
 Walk into an adjacent enemy to attack. Click or tap a monster to strike it or cast a bolt at range. Tap empty ground to advance. Swipe to move or turn, or use the touch controls. Walk onto a treasure tile to collect it.
 
 Explore the side wings to find the Cinder Forge for extra sword damage, the Forbidden Archive for stronger magic, and a Moonwell to heal and refill mana. Search the Gilded Hoard, Bone Chapel, Bat Roost, and Amethyst Grotto for supplies. Orange diamonds on the map mark one-use blood runes. They deal 4 damage to you or 12 to a monster. You can lure pursuers onto them.
@@ -84,7 +88,7 @@ Each valid action gives enemies a turn. Opening panels, turning in place and cha
 
 - [Game rules and progression](src/game.js) and [floor generation](src/generate.js)
 - [World geometry and materials](src/dungeon.js)
-- [Renderer](src/view.js), [hero models](src/hero.js), [architectural details](src/ornaments.js) and [combat effects](src/sorcery.js)
+- [Renderer](src/view.js), [camera and movement](src/camera.js), [hero models](src/hero.js), [architectural details](src/ornaments.js) and [combat effects](src/sorcery.js)
 - [Classes, appearance and save slots](src/saves.js)
 - [Equipment rules and talents](src/equipment.js), [inventory](src/inventory.js) and [item sprites](src/item-art.js)
 - [Procedural art](src/art.js), [room textures](src/rooms.js) and [original asset prompts](ART.md)

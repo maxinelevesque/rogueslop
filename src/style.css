@@ -24,6 +24,13 @@
   --unit: clamp(62px, min(6vw, 9.4vh), 94px);
   --shadow: 0 3px 0 #100919, 2px 0 #100919, -2px 0 #100919, 0 -2px #100919, 0 4px 8px #080318;
   color-scheme: dark;
+  font-size: 100%;
+}
+:root[data-size='compact'] {
+  font-size: 95%;
+}
+:root[data-size='large'] {
+  font-size: 112%;
 }
 * {
   box-sizing: border-box;
@@ -635,7 +642,7 @@ dialog.ornate {
   margin: auto;
   inset: 0;
   padding: 28px clamp(20px, 4vw, 42px);
-  width: min(460px, 90vw);
+  width: min(28.75rem, 92vw);
   max-height: 88dvh;
   color: #e9def3;
   --bg: linear-gradient(145deg, #2d1d40, #110d1c 63%);
@@ -677,6 +684,52 @@ dialog:has(#atlas) {
   flex-wrap: wrap;
   gap: 8px;
   margin: 14px 0;
+}
+dialog:has(.sizes) {
+  padding-block: 16px;
+  max-height: calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+@media (min-width: 540px) {
+  .settingsActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .settingsActions .tab {
+    margin: 0;
+    min-height: 2.7rem;
+    padding: 6px;
+    font-size: 1.25rem;
+    text-wrap: balance;
+  }
+}
+.sizes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 0;
+  border: none;
+  margin: 0 0 10px;
+  min-width: 0;
+}
+.sizes legend {
+  text-align: left;
+  padding: 0;
+  margin-bottom: 7px;
+}
+.sizes button {
+  background: #2d2040;
+  color: #ddc7ef;
+  border: 1px solid #87659d;
+  min-height: max(44px, 2.5rem);
+  font-size: min(1.2rem, 5vw);
+}
+.sizes [aria-pressed='true'] {
+  background: linear-gradient(#8049a6, #522869);
+  border-color: var(--gold);
+  color: var(--cream);
+  box-shadow: inset 0 -3px var(--gold);
 }
 .sub {
   letter-spacing: 0.16em;
@@ -832,7 +885,7 @@ dialog:has(#atlas) {
     width: 35px;
   }
 }
-@media (pointer: coarse), (max-width: 760px) {
+@media (any-pointer: coarse), (max-width: 760px) {
   #touch {
     bottom: var(--edge);
     right: var(--edge);
@@ -1197,10 +1250,10 @@ dialog:has(#atlas) .legend {
   font-size: clamp(1rem, 4.6vw, 1.35rem);
 }
 /* Leave the thumb areas for movement and combat. The portrait opens the bag. */
-@media (pointer: coarse), (max-width: 760px) {
+@media (any-pointer: coarse), (max-width: 760px) {
   :root {
-    --pad: clamp(46px, 14.4vw, 74px);
-    --skill: clamp(55px, 17.6vw, 85px);
+    --pad: clamp(46px, 14.4vw, 4.625rem);
+    --skill: clamp(55px, 17.6vw, 5.3125rem);
     --spacing: clamp(7px, 2.1vw, 13px);
     --dock: calc(max(18px, 3.4dvh) + env(safe-area-inset-bottom));
   }
@@ -1269,7 +1322,7 @@ dialog:has(#atlas) .legend {
     width: max-content;
     align-items: center;
     gap: 3px;
-    font-size: clamp(17px, 4.8vw, 21px);
+    font-size: clamp(17px, 5.4vw, 1.3125rem);
   }
   #feed:before {
     inset: -14px -35px;
@@ -1291,7 +1344,13 @@ dialog:has(#atlas) .legend {
     gap: 10px;
   }
   #settings {
-    width: 46px;
+    width: max(44px, 2.875rem);
+  }
+  :where(:root[data-size='large']) .meter {
+    height: max(20px, 1.3rem);
+  }
+  :where(:root[data-size='large']) .meter strong {
+    font-size: min(5vw, 1.125rem);
   }
   #wealth.charged img:first-child {
     filter: drop-shadow(0 0 6px #ffad09);
@@ -1324,7 +1383,7 @@ dialog:has(#atlas) .legend {
     width: 44px;
   }
 }
-@media (orientation: landscape) and (pointer: coarse), (orientation: landscape) and (max-width: 760px) {
+@media (orientation: landscape) and (any-pointer: coarse), (orientation: landscape) and (max-width: 760px) {
   :root {
     --pad: clamp(44px, 13.8dvh, 76px);
     --skill: clamp(48px, 15.4dvh, 84px);
@@ -1357,7 +1416,7 @@ dialog:has(#atlas) .legend {
     max-width: 34vw;
   }
 }
-@media (pointer: coarse), (max-width: 760px) {
+@media (any-pointer: coarse), (max-width: 760px) {
   #wealth.no-key img[alt='Keys'],
   #wealth.no-key #keys,
   #wealth.no-key.no-gold {
@@ -1368,5 +1427,124 @@ dialog:has(#atlas) .legend {
   }
   #belt .spent {
     filter: grayscale(0.42) brightness(0.65);
+  }
+}
+
+/* A foldable can have more vertical room than a landscape phone in either
+   orientation. Use that space for touch targets, with room left for the hero. */
+@media (min-width: 560px) and (min-height: 500px) and (any-pointer: coarse),
+  (min-width: 560px) and (min-height: 500px) and (max-width: 760px) {
+  :root {
+    font-size: 120%;
+    --pad: min(11.8vw, 14dvh, 4.625rem);
+    --skill: min(13.4vw, 16dvh, 5.25rem);
+    --spacing: clamp(9px, 1.5vw, 14px);
+    --dock: calc(max(15px, 2.8dvh) + env(safe-area-inset-bottom));
+  }
+  :root[data-size='large'] {
+    font-size: 134%;
+  }
+  #hud {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.65rem;
+    padding: calc(var(--edge) + env(safe-area-inset-top)) calc(var(--edge) + env(safe-area-inset-right)) 0
+      calc(var(--edge) + env(safe-area-inset-left));
+  }
+  #hero,
+  #utilities {
+    position: static;
+  }
+  #portrait {
+    width: min(11vw, 4.5rem);
+  }
+  #level {
+    font-size: min(2.45vw, 0.9rem);
+    padding-inline: 5px;
+  }
+  #barrier {
+    font-size: 1.125rem;
+  }
+  #stats {
+    width: min(21vw, 8.5rem);
+    gap: 0.55rem;
+    margin-left: 0.6rem;
+  }
+  .meter {
+    height: 1.5rem;
+  }
+  .meter strong {
+    font-size: min(3.8vw, 1.375rem);
+  }
+  .meter svg {
+    width: 1.6rem;
+  }
+  #wealth,
+  #wealth.charged {
+    min-height: 44px;
+    gap: 5px;
+    font-size: min(3.8vw, 1.35rem);
+  }
+  #wealth img {
+    width: 1em;
+  }
+  #map {
+    width: min(20vw, 8.5rem);
+  }
+  #expand svg {
+    width: 1rem;
+  }
+  #settings {
+    width: 3rem;
+  }
+  #location {
+    position: relative;
+    inset: auto;
+    translate: none;
+    white-space: normal;
+  }
+  #location > div:first-child {
+    font-size: min(2.35vw, 0.86rem);
+    gap: min(1.7vw, 16px);
+  }
+  #location > div:first-child span {
+    flex-shrink: 0;
+  }
+  #location > div:first-child i {
+    min-width: 0;
+  }
+  #location h1 {
+    font-size: min(4.1vw, 2.25rem);
+    text-wrap: balance;
+  }
+  #feed {
+    bottom: var(--dock);
+    left: calc(var(--edge) + env(safe-area-inset-left) + 3 * var(--pad) + 3 * var(--spacing));
+    right: calc(var(--edge) + env(safe-area-inset-right) + 2 * var(--skill) + 2 * var(--spacing));
+    width: auto;
+    max-width: none;
+    translate: none;
+    font-size: min(3.5vw, 1.25rem);
+    line-height: 1;
+    text-align: center;
+  }
+  #feed div {
+    text-wrap: balance;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    padding: 0 2px 3px;
+  }
+  #feed div:before {
+    display: none;
+  }
+  .slot em {
+    font-size: 1.55rem;
+  }
+  .target i {
+    width: 5.25rem;
+    height: 0.5rem;
   }
 }

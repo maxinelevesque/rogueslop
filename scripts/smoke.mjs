@@ -9,6 +9,25 @@ const server = gameServer(root)
 const errors = []
 let browser
 
+async function checkTouchLayout(page, width, height) {
+  await page.setViewportSize({ width, height })
+  const sizes = await page.evaluate(() => {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
+    const font = (selector) => parseFloat(getComputedStyle(document.querySelector(selector)).fontSize)
+    const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+    const groups = ['#hero', '#location', '#utilities', '#touch', '#belt', '#feed'].map(rect)
+    return {
+      collision: groups.some((a, i) => groups.slice(i + 1).some((b) => overlaps(a, b))),
+      movement: rect('#touch button').width,
+      attack: rect('#belt [data-action="strike"]').width,
+      settings: rect('#settings').width,
+      health: font('#hp'),
+    }
+  })
+  assert.ok(!sizes.collision, 'HUD overlap at ' + width + '×' + height)
+  return sizes
+}
+
 async function play(url, mobile) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1120, height: 720 },
@@ -79,6 +98,33 @@ async function play(url, mobile) {
       assert.equal(protectedRun.turn, 2)
       assert.equal(protectedRun.supplies.aegis, 0)
       assert.ok(protectedRun.barrier > 0)
+
+      const auto = await checkTouchLayout(page, 796, 704)
+      assert.ok(auto.movement >= 84 && auto.attack >= 96 && auto.settings >= 52 && auto.health >= 24)
+      await press('#settings')
+      await press('[data-action="size-compact"]')
+      const compact = await checkTouchLayout(page, 796, 704)
+      assert.ok(compact.movement < auto.movement && compact.health < auto.health)
+      await press('[data-action="size-large"]')
+      await press('.settingsActions [data-action="close"]')
+      const large = await checkTouchLayout(page, 796, 704)
+      assert.ok(large.movement > auto.movement && large.health > auto.health)
+      await press('#portrait')
+      assert.ok(await page.locator('.bagBody').evaluate((el) => el.scrollWidth <= el.clientWidth))
+      await press('.closeGear')
+      await checkTouchLayout(page, 710, 785)
+      await checkTouchLayout(page, 643, 583)
+      await page.reload()
+      await ready()
+      await press('#menu [data-action="settings"]')
+      assert.equal(await page.locator('[data-action="size-large"]').getAttribute('aria-pressed'), 'true')
+      await press('[data-action="size-auto"]')
+      await press('.settingsActions [data-action="close"]')
+      await press('#menu [data-action="load-0"]')
+      await press('#touch [data-action="right"]')
+      await press('#touch [data-action="left"]')
+      assert.equal((await save()).dir, protectedRun.dir)
+      assert.equal((await save()).turn, protectedRun.turn)
     } else {
       await page.keyboard.press('v')
       await page.locator('#arms').waitFor({ state: 'visible' })
@@ -94,7 +140,9 @@ async function play(url, mobile) {
     }
     assert.deepEqual(errors, [])
     console.log(
-      mobile ? 'Touch, spell and save reload passed.' : 'Offline play, camera and keyboard passed.',
+      mobile
+        ? 'Touch, unfolded layouts, interface size, spell and save reload passed.'
+        : 'Offline play, camera and keyboard passed.',
     )
   } catch (error) {
     console.error('Browser diagnostics', errors)
