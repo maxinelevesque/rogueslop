@@ -25,7 +25,7 @@ async function play(url, mobile) {
     if (response.status() >= 400) errors.push(response.status() + ' ' + response.url().slice(0, 150))
   })
   page.on('requestfailed', (request) => errors.push('Request failed ' + request.url().slice(0, 150)))
-  const press = (selector) => mobile ? page.locator(selector).tap() : page.locator(selector).click()
+  const press = (selector) => (mobile ? page.locator(selector).tap() : page.locator(selector).click())
   const ready = () => page.locator('#curtain').waitFor({ state: 'hidden' })
   const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('undercrypt-1-slots'))[0])
   try {
@@ -42,7 +42,25 @@ async function play(url, mobile) {
     })
     if (mobile) {
       await press('#belt [data-action="bolt"]')
+      const earned = await save()
+      const armor = earned.gear.find((i) => i.slot === 'armor')
+      assert.ok(armor?.fresh)
+      await press('#portrait')
+      await press('[data-action="inv:item:' + armor.id + '"]')
+      await press('[data-action="inv:equip"]')
+      await press('[data-action="inv:item:2"]')
+      await press('[data-action="inv:equip"]')
+      await press('[data-action="inv:turn"]')
+      assert.ok(
+        await page.locator('#paperDoll').evaluate((canvas) => {
+          const pixels = canvas.getContext('2d').getImageData(120, 120, 144, 144).data
+          return pixels.some((channel, i) => i % 4 === 3 && channel === 255)
+        }),
+        'The equipment preview should contain an opaque hero',
+      )
       const run = await save()
+      assert.equal(run.worn.armor, armor.id)
+      assert.equal(run.worn.ring, 2)
       assert.equal(run.turn, 1)
       assert.equal(run.kills, 1)
       assert.equal(run.hero.role, 'Arcanist')
@@ -54,14 +72,30 @@ async function play(url, mobile) {
       delete run.savedAt
       delete resumed.savedAt
       assert.deepEqual(resumed, run)
+      await press('#portrait')
+      await press('[data-action="inv:page:supplies"]')
+      await press('[data-action="inv:use:aegis"]')
+      const protectedRun = await save()
+      assert.equal(protectedRun.turn, 2)
+      assert.equal(protectedRun.supplies.aegis, 0)
+      assert.ok(protectedRun.barrier > 0)
     } else {
       await page.keyboard.press('v')
       await page.locator('#arms').waitFor({ state: 'visible' })
       await page.keyboard.press('2')
       await page.waitForFunction(() => document.querySelector('#mp').textContent === '15 / 18')
+      await page.keyboard.press('i')
+      await page.locator('#paperDoll').waitFor()
+      await press('[data-action="inv:item:3"]')
+      await press('[data-action="inv:equip"]')
+      assert.equal((await save()).worn.ring, 3)
+      await page.keyboard.press('Escape')
+      await page.locator('#modal').waitFor({ state: 'hidden' })
     }
     assert.deepEqual(errors, [])
-    console.log(mobile ? 'Touch, spell and save reload passed.' : 'Offline play, camera and keyboard passed.')
+    console.log(
+      mobile ? 'Touch, spell and save reload passed.' : 'Offline play, camera and keyboard passed.',
+    )
   } catch (error) {
     console.error('Browser diagnostics', errors)
     throw error

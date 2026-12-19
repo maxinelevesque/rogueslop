@@ -30,7 +30,27 @@ Select **New game** to name a hero, choose a class and pick one of six cloak col
 
 **Continue** resumes the last active hero. **Saved games** lets you switch among three slots. Each action saves automatically. In the dungeon, use **Settings → Save & return to title** to change heroes. Runs are local to this browser on this device. The tailnet host serves the game files and receives no saves. Clearing site data erases progress.
 
-The previous single save appears in slot one with the original stats, map and items intact. Starting a new hero fills an empty slot first. Replacing a slot requires confirmation and only takes effect when you enter the crypt. Death or victory ends that hero’s run.
+The previous single save appears in slot one with the original stats, map and items intact. Older heroes receive the starter kit and credit for levels already earned. Starting a new hero fills an empty slot first. Replacing a slot requires confirmation and only takes effect when you enter the crypt. Death or victory ends that hero’s run.
+
+## Gear and talents
+
+Tap the portrait or press **I**. A number marks new loot and **!** indicates unspent talent points. Start with a class heirloom and two rings in your pack. Tap either ring to compare it with your current build. A green number shows a gain and a red number shows a loss, including any set bonuses you would gain or break. Tap the figure to rotate it.
+
+Equip one weapon, helm, body piece, pair of boots, ring and amulet. Gear changes are free. Max health and mana increases give you room to heal or recharge. Removing the item caps your current pool at the new maximum. The **Stats** tab explains all attributes.
+
+| Set | Two pieces | Four pieces, in addition |
+| --- | --- | --- |
+| Emberguard | +10% critical chance | +2 melee and +1 HP per kill |
+| Moonveil | +1 MP per kill | +2 magic and an extra freeze turn |
+| Briarheart | +5 maximum HP | +10% armor and +2 retaliation |
+
+Common gear has one main attribute. Enchanted, rare and mythic pieces roll one, two or three additional attributes. Deeper floors improve the odds. Forge a piece twice from its details screen for 20 and then 40 gold. Lock favorites to guard against sale. Only unlocked spares can be sold, and sales require confirmation.
+
+The first monster straight ahead drops armor. Look for a helm in the entry chest, weapons in forges, amulets in archives and boots in bat roosts. Elite guards in the Gilded Hoard drop at least rare gear, rising to mythic on floors four and five. Ironclad guards resist melee, Hexproof guards resist spells and Hollow guards drain mana.
+
+Each level grants a relic choice and a talent point. Train **Duelist** for critical hits, **Mystic** for damage against frozen targets, **Warden** for armor or **Alchemist** for stronger potions. Rank three unlocks a mastery bonus. Training lasts for the run. Try a Moonveil set with Mystic, then follow Frost Nova with a bolt against a frozen foe.
+
+**Supplies** holds healing potions, Moon Ether to refill mana, Cinder Bombs to hit nearby foes for 12 damage and Aegis Salt to absorb 8 damage. Valid uses cost a turn. You can also wait or spend 30 gold on Goldstorm here.
 
 ## Survive the crypt
 
@@ -44,7 +64,7 @@ Follow either side passage to the north vault, grab the golden key, then walk on
 | Space or 1 | Strike up to two tiles ahead |
 | 2 | Void Bolt, 3 MP |
 | 3 | Frost Nova, 5 MP, freezes nearby enemies for three enemy phases |
-| 4 or H | Restore up to 16 HP |
+| 4 or H | Restore up to 16 HP plus potion bonuses |
 | G | Spend 30 gold for Goldstorm, dealing 24 damage to nearby foes |
 | R or period | Wait and recover 3 MP |
 | I / M / L | Inventory, map, adventure log |
@@ -66,6 +86,7 @@ Each valid action gives enemies a turn. Opening panels, turning in place and cha
 - [World geometry and materials](src/dungeon.js)
 - [Renderer](src/view.js), [hero models](src/hero.js), [architectural details](src/ornaments.js) and [combat effects](src/sorcery.js)
 - [Classes, appearance and save slots](src/saves.js)
+- [Equipment rules and talents](src/equipment.js), [inventory](src/inventory.js) and [item sprites](src/item-art.js)
 - [Procedural art](src/art.js), [room textures](src/rooms.js) and [original asset prompts](ART.md)
 - [Interface](src/main.js), [map](src/map.js) and [audio](src/audio.js)
 - [Simulation tests](test/game.test.js)

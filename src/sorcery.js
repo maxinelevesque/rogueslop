@@ -150,6 +150,19 @@ export function sorcery(scene, tex) {
         crown(vec(p.x, 0.05, p.z), 0x37dfff, 6, 0.79, 0.57)
       }
     }
+    if (kind === 'bomb') {
+      pulse(ground, 0xff461a, 9.8)
+      for (const p of targets) {
+        flash(p, 0xff8826, 5)
+        crown(vec(p.x, 0.05, p.z), 0xff5319, 8, 0.83, 0.49)
+      }
+    }
+    if (kind === 'aegis' || kind === 'ether') {
+      const tint = kind === 'aegis' ? 0x74ffc9 : 0x68aaff
+      pulse(ground, tint, 2.2)
+      spiral(ground, tint, false)
+      if (kind === 'aegis') crown(ground, tint, 12, 1.35, 0.68)
+    }
     if (kind === 'goldstorm') {
       pulse(ground, 0xff9e0e, 13, 0.9)
       spiral(ground, 0xffeaab, true)

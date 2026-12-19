@@ -242,7 +242,7 @@ export async function createView(canvas, g, settings) {
   function spawn(unit) {
     const map = tex[unit.type]
     const [height, floating] = dimensions[unit.type]
-    const h = unit.boss ? 2.95 : height,
+    const h = unit.boss ? 2.95 : height * (unit.elite ? 1.18 : 1),
       w = (map.image.width / map.image.height) * h
     const model = new T.Mesh(
       new T.PlaneGeometry(1, 1).translate(0, 0.5, 0),
@@ -261,7 +261,7 @@ export async function createView(canvas, g, settings) {
     shadow.rotation.x = -pi / 2
     shadow.renderOrder = -0.5
     const tag = document.createElement('div')
-    tag.className = unit.boss ? 'target boss' : 'target'
+    tag.className = unit.boss ? 'target boss' : unit.elite ? 'target elite' : 'target'
     tag.innerHTML = '<span></span><i><b></b></i>'
     tag.firstChild.textContent = nameOf(unit)
     document.querySelector(unit.boss ? '#location' : '#labels').append(tag)
@@ -276,13 +276,45 @@ export async function createView(canvas, g, settings) {
     c.shadow.geometry.dispose()
     c.shadow.material.dispose()
   }
+  let portrait
+  function dress() {
+    player?.dispose()
+    player = heroModel(g.hero, g)
+    player.root.scale.multiplyScalar(0.88)
+    scene.add(player.root)
+    portrait = null
+  }
+  // Render the equipped figure once per pose, on the existing WebGL context.
+  // The dungeon stays paused behind the dialog, including on small phones.
+  function inspect(target, rotation) {
+    if (portrait?.rotation !== rotation) {
+      const size = 384
+      const surface = new T.WebGLRenderTarget(size, size)
+      surface.texture.colorSpace = T.SRGBColorSpace
+      const camera = new T.PerspectiveCamera(34, 1, 0.1, 12)
+      camera.position.set(0, 1.75, 4.65)
+      camera.lookAt(0, 1.18, 0)
+      const figure = heroModel(g.hero, g)
+      figure.root.rotation.y = Math.PI + 0.32 + (rotation * Math.PI) / 2
+      figure.pose(0)
+      showroom.add(figure.root)
+      const image = new ImageData(size, size)
+      renderer.setRenderTarget(surface)
+      renderer.render(showroom, camera)
+      renderer.readRenderTargetPixels(surface, 0, 0, size, size, new Uint8Array(image.data.buffer))
+      renderer.setRenderTarget(null)
+      surface.dispose()
+      figure.dispose()
+      portrait = { image, rotation }
+    }
+    target.getContext('2d').putImageData(portrait.image, 0, 0)
+  }
   function floor() {
     stop()
     document.querySelector('#game').prepend(canvas)
     mode = 'play'
-    player = heroModel(g.hero)
-    player.root.scale.multiplyScalar(0.88)
-    scene.add(player.root, shade)
+    dress()
+    scene.add(shade)
     hall = buildDungeon(scene, g, tex)
     characters = g.units.map(spawn)
     yaw = (-g.dir * pi) / 2
@@ -373,7 +405,7 @@ export async function createView(canvas, g, settings) {
       m.rotation.y = camera.rotation.y
       m.rotation.z = motion() ? Math.sin(phase) * (fly ? 0.061 : 0.01) + Math.sin(c.hit * pi * 3) * 0.09 : 0
       m.scale.set(c.w * (1 - breath) * factor, c.h * (1 + breath) * factor, 1)
-      m.material.color.set(u.frozen ? 0x72eaff : 0xffffff)
+      m.material.color.set(u.frozen ? 0x72eaff : u.elite ? 0xffbe65 : 0xffffff)
       if (c.hit > 0.4) m.material.color.multiplyScalar(2.5)
       s.position.set(c.x, 0.046, c.z)
       if (!fly) {
@@ -395,7 +427,7 @@ export async function createView(canvas, g, settings) {
         distance(u, g) < 7 &&
         clear(g, u, g) &&
         !c.dying
-      tag.hidden = !(visible && (focus === c || u.hp < u.max || u.frozen || u.boss))
+      tag.hidden = !(visible && (focus === c || u.hp < u.max || u.frozen || u.boss || u.elite))
       if (!tag.hidden) {
         if (!u.boss) {
           const { x, y } = ndc(screen)
@@ -520,10 +552,10 @@ export async function createView(canvas, g, settings) {
         if (motion() && !settings.thirdPerson) impact(list[0]?.kind, x, y)
         if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) continue
         const label = document.createElement('b')
-        label.className = 'damage'
+        label.className = fx.crit ? 'damage critical' : 'damage'
         label.style.left = x + 'px'
         label.style.top = y + 'px'
-        label.textContent = '−' + fx.amount
+        label.textContent = '−' + fx.amount + (fx.crit ? '!' : '')
         document.querySelector('#labels').append(label)
         setTimeout(() => label.remove(), 750)
       }
@@ -541,6 +573,8 @@ export async function createView(canvas, g, settings) {
   window.addEventListener('resize', resize)
   return {
     effects,
+    inspect,
+    dress,
     preview,
     stop,
     resize,

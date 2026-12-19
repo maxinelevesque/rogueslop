@@ -1,0 +1,265 @@
+// Permanent gains (including old saves) stay on the hero. Equipment is always
+// calculated from the items currently worn, never added to the saved base twice.
+import { random } from './generate.js'
+
+export const slots = {
+  weapon: 'Weapon',
+  helm: 'Head',
+  armor: 'Body',
+  boots: 'Feet',
+  ring: 'Ring',
+  amulet: 'Neck',
+}
+export const rarities = ['Common', 'Enchanted', 'Rare', 'Mythic']
+export const quality = ['#d1c9e2', '#6cd7ff', '#da98ff', '#ffbe54']
+export const attributes = {
+  power: 'Melee',
+  magic: 'Magic',
+  maxHp: 'Max HP',
+  maxMp: 'Max MP',
+  armor: 'Armor',
+  crit: 'Critical chance',
+  thorns: 'Retaliation',
+  shatter: 'vs frozen',
+  leech: 'HP per kill',
+  siphon: 'MP per kill',
+  bonus: 'Gold per kill',
+  medicine: 'Potion healing',
+  warding: 'Rune resist',
+  freeze: 'Freeze turns',
+}
+export const explanation = {
+  power: 'Damage with strikes and bump attacks.',
+  magic: 'Void Bolt damage. Nova deals 5 less.',
+  maxHp: 'A larger life pool. Heal to fill it.',
+  maxMp: 'A larger mana pool. Rest to fill it.',
+  armor: 'Reduces incoming hits, up to 60%. Fractions carry over.',
+  crit: 'Chance for double melee or bolt damage, up to 60%.',
+  thorns: 'Damage returned to attackers on surviving a hit.',
+  shatter: 'Extra melee and bolt damage to frozen foes.',
+  leech: 'Health restored for each kill.',
+  siphon: 'Mana restored for each kill.',
+  bonus: 'Extra coins from every kill.',
+  medicine: 'Extra health from red potions.',
+  warding: 'Damage prevented on blood runes.',
+  freeze: 'Extra enemy phases stopped by Frost Nova.',
+}
+export const amount = (key, n) => (n > 0 ? '+' : '') + n + (['armor', 'crit'].includes(key) ? '%' : '')
+
+// Each house has six distinct pieces. The first attribute is the one a smith improves.
+export const houses = {
+  ember: {
+    name: 'Emberguard',
+    color: '#ff7849',
+    shade: '#992d3e',
+    lore: 'Tempered in the breath of a buried sun.',
+    pieces: {
+      weapon: ['Sunspike', 'power', 2],
+      helm: ['Cinder Crown', 'crit', 7],
+      armor: ['Kiln Plate', 'armor', 12],
+      boots: ['Ash Striders', 'warding', 1],
+      ring: ['Duelist’s Seal', 'power', 1],
+      amulet: ['Phoenix Heart', 'leech', 1],
+    },
+    sets: [
+      [2, { crit: 10 }],
+      [4, { power: 2, leech: 1 }],
+    ],
+  },
+  moon: {
+    name: 'Moonveil',
+    color: '#75e6ff',
+    shade: '#4453c4',
+    lore: 'The drowned astronomers wore these to see in dreams.',
+    pieces: {
+      weapon: ['Astral Spire', 'magic', 2],
+      helm: ['Oracle’s Diadem', 'maxMp', 4],
+      armor: ['Midnight Mail', 'maxHp', 5],
+      boots: ['Mistwalkers', 'maxMp', 3],
+      ring: ['Star Signet', 'magic', 1],
+      amulet: ['Winter Tear', 'shatter', 3],
+    },
+    sets: [
+      [2, { siphon: 1 }],
+      [4, { magic: 2, freeze: 1 }],
+    ],
+  },
+  thorn: {
+    name: 'Briarheart',
+    color: '#77f0a1',
+    shade: '#187865',
+    lore: 'Roots still stir beneath the hammered gold.',
+    pieces: {
+      weapon: ['Briar Fang', 'crit', 10],
+      helm: ['Stag Helm', 'maxHp', 4],
+      armor: ['Ironbark', 'armor', 15],
+      boots: ['Root Greaves', 'armor', 7],
+      ring: ['Nettle Band', 'thorns', 1],
+      amulet: ['Seed of Life', 'maxHp', 6],
+    },
+    sets: [
+      [2, { maxHp: 5 }],
+      [4, { armor: 10, thorns: 2 }],
+    ],
+  },
+}
+const heirlooms = {
+  Knight: ['Oathkeeper', 'thorn', 'medicine', 3],
+  Arcanist: ['Pale Comet', 'moon', 'shatter', 2],
+  Reaver: ['Twin Embers', 'ember', 'leech', 1],
+}
+const affixes = {
+  crit: ['Keen', 6],
+  power: ['Brutal', 1],
+  magic: ['Astral', 1],
+  maxHp: ['Stout', 3],
+  maxMp: ['Deep', 2],
+  thorns: ['Barbed', 1],
+  armor: ['Stalwart', 5],
+  leech: ['Hungry', 1],
+  shatter: ['Glacial', 2],
+  bonus: ['Gilded', 2],
+  siphon: ['Hollow', 1],
+  medicine: ['Blessed', 4],
+}
+const growth = { crit: 3, armor: 4, maxHp: 2, maxMp: 2, medicine: 2 }
+export const talents = {
+  duelist: { name: 'Duelist', perk: { crit: 5 }, mastery: { power: 2 }, icon: 'sword' },
+  mystic: { name: 'Mystic', perk: { shatter: 2 }, mastery: { freeze: 1 }, icon: 'frost' },
+  warden: { name: 'Warden', perk: { armor: 5 }, mastery: { thorns: 2 }, icon: 'knight' },
+  alchemist: { name: 'Alchemist', perk: { medicine: 4 }, mastery: { leech: 2 }, icon: 'potion' },
+}
+export const points = (g) =>
+  Math.min(g.level - 1, Object.keys(talents).length * 3) -
+  Object.values(g.talents).reduce((sum, rank) => sum + rank, 0)
+export const newGearCount = (g) => g.gear.filter((item) => item.fresh).length
+export const worn = (g, slot) => g.gear.find((i) => i.id === g.worn[slot])
+export const price = (item) => 8 + item.tier * 5 + item.rank * 6
+export const cost = (item) => (item.rank >= 2 ? 0 : 20 + item.rank * 20)
+export function describe(item) {
+  const family = houses[item.house]
+  const [base, key, value] = item.heirloom
+    ? [heirlooms[item.heirloom][0], ...heirlooms[item.heirloom].slice(2)]
+    : family.pieces[item.slot]
+  const stats = { [key]: value + (item.rank + Number(item.floor >= 4)) * (growth[key] ?? 1) }
+  for (const mod of item.mods) stats[mod] = affixes[mod][1]
+  const prefix = item.mods.length ? affixes[item.mods[0]][0] + ' ' : ''
+  const name = prefix + base + (item.rank ? ' +' + item.rank : '')
+  return { name, stats, family, key }
+}
+
+// Give pre-armory saves the same starting choices without resetting their room,
+// relics, gold or permanent attributes. Running this on a current save is a no-op.
+export function provision(g) {
+  if (Array.isArray(g.gear)) return g
+  const role = g.hero.role
+  const house = heirlooms[role][1]
+  const other = { ember: 'moon', moon: 'thorn', thorn: 'ember' }[house]
+  const initial = (id, slot, house) => ({ id, slot, house, floor: 1, rank: 0, tier: 0, mods: [] })
+  return Object.assign(g, {
+    gear: [
+      { ...initial(1, 'weapon', house), heirloom: role, pinned: true },
+      { ...initial(2, 'ring', house), fresh: true },
+      { ...initial(3, 'ring', other), fresh: true },
+    ],
+    worn: { weapon: 1 },
+    nextItem: 4,
+    talents: { duelist: 0, mystic: 0, warden: 0, alchemist: 0 },
+    supplies: { ether: 1, bomb: 1, aegis: 1 },
+    barrier: 0,
+  })
+}
+
+// Loot has an independent stream keyed to the source. Opening a chest early,
+// or reloading before a kill, cannot reroll it or disturb the dungeon layout.
+export function lootDice(g, x, z, salt) {
+  let seed =
+    g.seed ^
+    Math.imul(g.floor, 0x9e3779b1) ^
+    Math.imul(x + 73 * z, 0x85ebca6b) ^
+    Math.imul(salt, 0x27d4eb2d)
+  seed = Math.imul(seed ^ (seed >>> 16), 0x7feb352d)
+  return random(seed ^ (seed >>> 15))
+}
+export function award(g, dice, { slot, house, minTier = 0 } = {}) {
+  const pick = (list) => list[Math.floor(dice() * list.length)]
+  house ??= pick(Object.keys(houses))
+  slot ??= pick(Object.keys(slots))
+  const roll = dice() + 0.065 * (g.floor - 1)
+  const tier = Math.max(minTier, roll < 0.42 ? 0 : roll < 0.8 ? 1 : roll < 0.98 ? 2 : 3)
+  const keys = Object.keys(affixes).filter((key) => key !== houses[house].pieces[slot][1])
+  const mods = []
+  while (mods.length < tier) mods.push(keys.splice(Math.floor(dice() * keys.length), 1)[0])
+  const item = { id: g.nextItem++, slot, house, floor: g.floor, tier, rank: 0, mods, fresh: true }
+  g.gear.push(item)
+  return item
+}
+
+function add(target, bonuses, factor = 1) {
+  for (const [key, n] of Object.entries(bonuses)) target[key] += n * factor
+}
+export function stats(g, equipment = g.worn) {
+  const result = Object.fromEntries(Object.keys(attributes).map((k) => [k, 0]))
+  const pieces = { ember: 0, moon: 0, thorn: 0 }
+  const { power, magic, maxHp, maxMp } = g
+  Object.assign(result, { power, magic, maxHp, maxMp, pieces })
+  for (const item of g.gear) {
+    if (equipment[item.slot] !== item.id) continue
+    add(result, describe(item).stats)
+    pieces[item.house]++
+  }
+  for (const [key, count] of Object.entries(pieces)) {
+    for (const [need, bonus] of houses[key].sets) if (count >= need) add(result, bonus)
+  }
+  for (const [key, { perk, mastery }] of Object.entries(talents)) {
+    add(result, perk, g.talents[key])
+    if (g.talents[key] === 3) add(result, mastery)
+  }
+  result.armor = Math.min(60, result.armor)
+  result.crit = Math.min(60, result.crit)
+  result.warding = Math.min(4, result.warding)
+  return result
+}
+export const swap = (g, item) => ({
+  ...g.worn,
+  [item.slot]: g.worn[item.slot] === item.id ? undefined : item.id,
+})
+
+// All inventory mutations are turn-free. Consuming supplies goes through act()
+// instead, so monsters always get their response. Return a message only on success.
+export function manage(g, action, id) {
+  if (g.status !== 'play') return
+  if (action === 'learn') {
+    if (!Object.hasOwn(talents, id) || points(g) < 1 || g.talents[id] >= 3) return
+    g.talents[id]++
+    return talents[id].name + ' trained to rank ' + g.talents[id] + '.'
+  }
+  const item = g.gear.find((i) => i.id === id)
+  if (!item) return
+  const equipped = g.worn[item.slot] === id
+  const { name } = describe(item)
+  if (action === 'pin') {
+    item.pinned = !item.pinned
+    return name + (item.pinned ? ' locked.' : ' unlocked.')
+  }
+  if (action === 'sell') {
+    if (equipped || item.pinned) return
+    g.gear.splice(g.gear.indexOf(item), 1)
+    g.gold += price(item)
+    return name + ' sold for ' + price(item) + ' gold.'
+  }
+  if (action === 'forge') {
+    const due = cost(item)
+    if (!due || g.gold < due) return
+    g.gold -= due
+    item.rank++
+    return 'Forged ' + describe(item).name + ' for ' + due + ' gold.'
+  }
+  if (action !== 'equip') return
+  if (equipped) delete g.worn[item.slot]
+  else g.worn[item.slot] = id
+  const s = stats(g)
+  g.hp = Math.min(g.hp, s.maxHp)
+  g.mp = Math.min(g.mp, s.maxMp)
+  return (equipped ? 'Removed ' : 'Equipped ') + name + '.'
+}
