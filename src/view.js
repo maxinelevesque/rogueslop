@@ -457,7 +457,9 @@ export async function createView(canvas, g, settings) {
       quality = 0.75
       resize()
     }
-    const dt = Math.min(0.08, (ms - last) * 0.001)
+    // A frame timestamp can predate startFrames() after a long floor build.
+    // A negative delta would start every idle combat animation at once.
+    const dt = T.MathUtils.clamp((ms - last) * 0.001, 0, 0.08)
     last = ms
     time += dt
     const t = motion() ? time : 0
