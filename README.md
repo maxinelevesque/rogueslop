@@ -34,7 +34,7 @@ The previous single save appears in slot one with the original stats, map and it
 
 ## Gear and talents
 
-Tap the portrait or press **I**. A number marks new loot and **!** indicates unspent talent points. Start with a class heirloom and two rings in your pack. Tap either ring to compare it with your current build. A green number shows a gain and a red number shows a loss, including any set bonuses you would gain or break. Tap the figure to rotate it.
+Tap the portrait or press **I**. A number marks new loot and **!** indicates unspent talent points. Start with a class heirloom and two rings in your pack. Tap either ring to see stat changes just below its name. On a wide touchscreen, scroll through item details while keeping your place in the pack. A green number shows a gain and a red number shows a loss, including any set bonuses you would gain or break. Tap the figure to rotate it.
 
 Equip one weapon, helm, body piece, pair of boots, ring and amulet. Gear changes are free. Max health and mana increases give you room to heal or recharge. Removing the item caps your current pool at the new maximum. The **Stats** tab explains all attributes.
 

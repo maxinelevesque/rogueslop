@@ -510,7 +510,8 @@
   border-color: currentColor;
 }
 .compare {
-  margin-top: auto;
+  background: #251834;
+  padding: 7px 10px;
   font-size: 1.1875rem;
 }
 .compare div {
@@ -518,6 +519,9 @@
   gap: 0 12px;
   flex-wrap: wrap;
   margin-top: 3px;
+}
+.itemActions {
+  margin-top: auto;
 }
 .itemActions,
 .quickActions {
@@ -862,5 +866,151 @@
   }
   .invHeader {
     margin-bottom: -4px;
+  }
+}
+
+/* Make room for readable item text on unfolded touchscreens. */
+@media (min-width: 560px) and (min-height: 500px) and (any-pointer: coarse),
+  (min-width: 560px) and (min-height: 500px) and (max-width: 760px) {
+  #modal.inventory {
+    --faint: #dac7eb;
+    width: min(52.5rem, 96vw);
+    padding: 10px 15px;
+    font-size: var(--copy);
+  }
+  .inventory
+    :is(
+      small,
+      .flavor,
+      .summaryStats,
+      .turnHero,
+      .vacant span,
+      .socket em,
+      .sectionHead span,
+      .rolls span,
+      .setLines,
+      .stock span,
+      .paths span,
+      .numbers span,
+      .trainingHint,
+      .keyState,
+      .gearHint,
+      .invNotice
+    ) {
+    font-size: var(--copy);
+    line-height: 1.09;
+  }
+  #gearFilter,
+  .inventory
+    :is(
+      .invHeader small,
+      .vitals,
+      .compare,
+      .stock button,
+      .quickActions button,
+      .paths button,
+      .itemActions button,
+      .returnGear
+    ) {
+    font-size: var(--action);
+  }
+  .inventory
+    :is(.rolls b, .stock b, .paths b, .numbers b, .keepsakes b, .setLines strong, .primaryGear:enabled) {
+    font-size: var(--label);
+  }
+  .inventory .invNav button {
+    min-height: max(52px, 3rem);
+    font-size: min(3.65vw, var(--label));
+  }
+  .inventory :is(.stock, .paths) button {
+    min-width: 4.5rem;
+  }
+  .inventory .itemActions button:not(.primaryGear) {
+    font-size: min(3.6vw, var(--action));
+  }
+  .inventory .itemName h3 {
+    font-size: var(--action);
+    text-wrap: balance;
+  }
+  .inventory .sectionHead {
+    font-size: 1.35rem;
+  }
+  .inventory .itemActions small {
+    font-size: min(2.85vw, 1.2rem);
+  }
+  .inventory .setLines b {
+    width: 1.4rem;
+    line-height: 1.25rem;
+  }
+  .inventory .itemActions:has(.primaryGear) {
+    grid-template-columns: 1.05fr 1.25fr 1fr;
+  }
+  .inventory .rolls {
+    gap: 0.55rem;
+  }
+  .inventory .rolls span {
+    display: block;
+    margin-top: 2px;
+  }
+  .inventory .compare div {
+    gap: 0.18rem 0.8rem;
+  }
+  .inventory .compare span {
+    white-space: nowrap;
+  }
+  .inventory .lockGear svg {
+    width: 1.3rem;
+  }
+  .inventory .stock :is(img, svg),
+  .inventory .paths img {
+    width: 2.85rem;
+    height: 2.85rem;
+  }
+  .inventory .paths,
+  .inventory .setStats {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  }
+  .inventory .numbers b {
+    flex-wrap: wrap;
+  }
+  .inventory .satchel,
+  .inventory .training,
+  .inventory .breakdown {
+    max-width: 45rem;
+  }
+  #paperDoll {
+    height: 103%;
+    top: -5%;
+  }
+  /* The tabs stay put. The pack and the item each have one scroll area,
+     including when rotating between a spread and a single page. */
+  #modal.inventory:has(.gearScreen) {
+    height: min(43rem, 100dvh);
+  }
+  .inventory .bagBody:has(.gearScreen) {
+    flex: 1;
+    overflow: hidden;
+  }
+  .gearScreen {
+    height: 100%;
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    gap: 12px;
+  }
+  .loadout,
+  .inspection {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .loadout .packGrid {
+    grid-template-columns: repeat(auto-fill, minmax(3.1rem, 1fr));
+    max-height: none;
+    overflow: visible;
+  }
+  @media (min-width: 731px) {
+    .itemCard {
+      min-height: 100%;
+    }
   }
 }

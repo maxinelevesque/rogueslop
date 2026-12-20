@@ -28,6 +28,36 @@ async function checkTouchLayout(page, width, height) {
   return sizes
 }
 
+async function checkInventory(page) {
+  const layout = await page.locator('#modal').evaluate((modal) => {
+    const font = (selector) => parseFloat(getComputedStyle(modal.querySelector(selector)).fontSize)
+    const rect = (selector) => modal.querySelector(selector).getBoundingClientRect()
+    const details = modal.querySelector('.inspection')
+    const pack = modal.querySelector('.loadout')
+    const start = pack.scrollTop
+    const visible = rect('.compare').top < rect('.itemActions').top
+    details.scrollTop = details.scrollHeight
+    const independent = details.scrollTop > 0 && pack.scrollTop === start
+    const actionsFit = rect('.itemActions').bottom <= rect('.inspection').bottom + 1
+    return {
+      visible,
+      independent,
+      actionsFit,
+      overflow: [modal, pack, details]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => [el.className, el.scrollWidth, el.clientWidth]),
+      tab: font('.invNav button'),
+      text: font('.rolls span'),
+    }
+  })
+  assert.ok(layout.visible, 'Show the gear comparison above the action buttons')
+  assert.ok(layout.actionsFit, 'Keep item actions within the inspection panel')
+  assert.deepEqual(layout.overflow, [], 'Inventory panels should fit without horizontal scrolling')
+  assert.ok(layout.independent, 'Scrolling an item must keep the pack in place')
+  assert.ok(layout.tab >= 21 && layout.text >= 25, 'Unfolded menus need larger labels and descriptions')
+  return layout.text
+}
+
 async function play(url, mobile) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1120, height: 720 },
@@ -101,7 +131,17 @@ async function play(url, mobile) {
 
       const auto = await checkTouchLayout(page, 796, 704)
       assert.ok(auto.movement >= 84 && auto.attack >= 96 && auto.settings >= 52 && auto.health >= 24)
+      await press('#portrait')
+      await press('[data-action="inv:item:3"]')
+      const autoText = await checkInventory(page)
+      await press('.closeGear')
       await press('#settings')
+      assert.ok(
+        await page
+          .locator('.sizes button')
+          .first()
+          .evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 26),
+      )
       await press('[data-action="size-compact"]')
       const compact = await checkTouchLayout(page, 796, 704)
       assert.ok(compact.movement < auto.movement && compact.health < auto.health)
@@ -110,7 +150,16 @@ async function play(url, mobile) {
       const large = await checkTouchLayout(page, 796, 704)
       assert.ok(large.movement > auto.movement && large.health > auto.health)
       await press('#portrait')
-      assert.ok(await page.locator('.bagBody').evaluate((el) => el.scrollWidth <= el.clientWidth))
+      await press('[data-action="inv:item:3"]')
+      assert.ok((await checkInventory(page)) > autoText)
+      await page.setViewportSize({ width: 710, height: 785 })
+      await press('[data-action="inv:back"]')
+      await press('[data-action="inv:item:3"]')
+      await page.locator('.compare').waitFor()
+      for (const tab of ['supplies', 'talents', 'stats']) {
+        await press('[data-action="inv:page:' + tab + '"]')
+        assert.ok(await page.locator('.bagBody').evaluate((el) => el.scrollWidth <= el.clientWidth))
+      }
       await press('.closeGear')
       await checkTouchLayout(page, 710, 785)
       await checkTouchLayout(page, 643, 583)

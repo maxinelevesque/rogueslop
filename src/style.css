@@ -1444,6 +1444,70 @@ dialog:has(#atlas) .legend {
   :root[data-size='large'] {
     font-size: 134%;
   }
+  /* VT's lowercase glyphs are much shorter than the Pixel labels. Give
+     reading text its own scale without enlarging the movement controls. */
+  #modal {
+    --copy: 1.375rem;
+    --label: 1.15rem;
+    --action: 1.45rem;
+  }
+  /* Keep the decorative corners inside the dialog's scroll area. */
+  #modal.ornate::before {
+    inset: 0;
+  }
+  #modal:not(.inventory) {
+    width: min(34rem, 94vw);
+    font-size: 1.55rem;
+    line-height: 1.12;
+  }
+  #modal[open]:has(#atlas) {
+    display: flex;
+    flex-direction: column;
+    padding-block: 14px;
+    max-height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  #modal #atlas {
+    width: 100%;
+    min-height: 25dvh;
+    object-fit: contain;
+  }
+  #modal:has(#atlas) p {
+    margin: 0;
+  }
+  #modal:not(.inventory) h2 {
+    font-size: 2.65rem;
+    padding-inline: 1rem;
+    text-wrap: balance;
+  }
+  #modal .exit {
+    min-width: 2.9rem;
+    min-height: 2.9rem;
+    font-size: 2.5rem;
+  }
+  #modal :is(.tab, .sizes button, .gift) {
+    font-size: var(--action);
+    min-height: 2.9rem;
+  }
+  #modal .record small,
+  #modal .legend {
+    font-size: var(--copy);
+  }
+  #modal .record img {
+    width: 2.8rem;
+  }
+  #modal .record b {
+    flex-shrink: 0;
+  }
+  #history {
+    gap: 0.55rem;
+    line-height: 1.2;
+  }
+  #menu .command {
+    font-size: min(3.6vw, 1.375rem, 4.2dvh);
+  }
+  #menu .command small {
+    font-size: min(1.35rem, 4dvh);
+  }
   #hud {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
