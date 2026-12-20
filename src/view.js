@@ -1,3 +1,7 @@
+import { denizens } from './denizens.js'
+import { labels } from './survival.js'
+import { vials } from './generate.js'
+import { paintIcon } from './item-art.js'
 import { stainedGlass, shaft, border, cobweb } from './ornaments.js'
 import { sorcery } from './sorcery.js'
 import { heroModel } from './hero.js'
@@ -7,7 +11,7 @@ import { spriteURL } from './assets.js'
 import { canvasMap, fireFrames, halo, seal, standard } from './art.js'
 import { buildDungeon } from './dungeon.js'
 import { TILE, movement, followCamera } from './camera.js'
-import { clear, distance, nameOf } from './game.js'
+import { clear, distance, nameOf, monsters } from './game.js'
 
 async function textures() {
   const loader = new T.TextureLoader()
@@ -39,6 +43,9 @@ async function textures() {
   })
   const t = {
     ...roomTextures(),
+    ...denizens(),
+    ration: canvasMap(16, 16, (c) => paintIcon(c, 'ration', '#ed923b', '#9d472b')),
+    coffer: canvasMap(16, 16, (c) => paintIcon(c, 'coffer', '#ef8fff', '#6528ac')),
     glass: stainedGlass(),
     rays: shaft(),
     border: border(),
@@ -48,6 +55,11 @@ async function textures() {
     seal: seal(),
     banner: standard(),
     fire: fireFrames(),
+  }
+  for (const [label, [, color, shade]] of Object.entries(labels)) {
+    t[label] = canvasMap(16, 16, (c) =>
+      paintIcon(c, vials.includes(label) ? 'ether' : 'folio', color, shade),
+    )
   }
   t.blueFire = t.fire.map((frame) =>
     canvasMap(30, 52, (c) => {
@@ -69,8 +81,26 @@ async function textures() {
   return t
 }
 const pi = Math.PI
-const dimensions = { slime: [1.54, 0], bat: [1.23, 1.69], eye: [1.66, 0.75], skeleton: [2.21, 0] }
-const colors = { slime: 0x61ff21, bat: 0xd744fc, eye: 0xff1853, skeleton: 0xffb470 }
+const dimensions = {
+  thief: [1.67, 0],
+  beetle: [1.54, 0],
+  adder: [1.5, 0],
+  seer: [2.15, 0.55],
+  slime: [1.54, 0],
+  bat: [1.23, 1.69],
+  eye: [1.66, 0.75],
+  skeleton: [2.21, 0],
+}
+const colors = {
+  thief: 0xffc43d,
+  beetle: 0xff6726,
+  adder: 0x21ffbd,
+  seer: 0xff5495,
+  slime: 0x61ff21,
+  bat: 0xd744fc,
+  eye: 0xff1853,
+  skeleton: 0xffb470,
+}
 const lerp = T.MathUtils.lerp
 const vec = () => new T.Vector3()
 const ndc = (v) => ({ x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * innerHeight })
@@ -375,6 +405,7 @@ export async function createView(canvas, g, settings) {
     camera.updateMatrixWorld()
   }
   function updateCharacters(dt, t) {
+    let named = false
     for (let i = characters.length - 1; i >= 0; i--) {
       const c = characters[i],
         { model: m, shadow: s, unit: u, tag } = c
@@ -386,7 +417,7 @@ export async function createView(canvas, g, settings) {
         continue
       }
       const phase = motion() && !u.frozen ? t * 3 + u.uid * 1.7 : 0
-      const fly = u.type === 'bat' || u.type === 'eye',
+      const fly = c.floating > 0,
         jelly = u.type === 'slime'
       const breath = Math.sin(phase) * (jelly ? 0.035 : 0.012)
       const lunge = motion() ? Math.sin(pi * c.attack) * 0.53 : 0
@@ -422,7 +453,15 @@ export async function createView(canvas, g, settings) {
         distance(u, g) < 7 &&
         clear(g, u, g) &&
         !c.dying
-      tag.hidden = !(visible && (focus === c || u.hp < u.max || u.frozen || u.boss || u.elite))
+      const special = u.awake && monsters[u.type].trait
+      const crowded = innerHeight < 500 || innerWidth < 370
+      tag.hidden = !(
+        visible &&
+        (focus === c ||
+          u.boss ||
+          ((!crowded || !named) && (special || u.hp < u.max || u.frozen || u.elite)))
+      )
+      if (!tag.hidden && !u.boss) named = true
       if (!tag.hidden) {
         if (!u.boss) {
           const { x, y } = ndc(screen)
@@ -529,6 +568,7 @@ export async function createView(canvas, g, settings) {
       if (fx.kind === 'swing') swing = 1
       if (['cast', 'frost', 'heal', 'goldstorm'].includes(fx.kind)) spell = 1
       if (fx.kind === 'descend') floor()
+      if (fx.kind === 'drop') hall.addPickup(fx.item)
       if (fx.kind === 'ouch') {
         knock = 1
         if (c) c.attack = 1

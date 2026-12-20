@@ -52,6 +52,25 @@ Each level grants a relic choice and a talent point. Train **Duelist** for criti
 
 **Supplies** holds healing potions, Moon Ether to refill mana, Cinder Bombs to hit nearby foes for 12 damage and Aegis Salt to absorb 8 damage. Valid uses cost a turn. You can also wait or spend 30 gold on Goldstorm here.
 
+## Food, noise and discoveries
+
+Every paid turn uses one food, including waiting. A worn ring adds 25% and each bound item adds another 50%. You start with 100 food and one ration. Each vault key comes with another ration. Check bat roosts and moonwells for extra meals. At 50 food or less, eat from **Inventory → Supplies** for 70 food. The **Eat** shortcut appears at 35. At 15 you lose 2 melee damage. At zero you lose 1 HP per turn, even through a ward. Descending leaves your food unchanged.
+
+Step onto a vial, colored scroll, ration or sealed coffer. **Take** spends a turn and wakes enemies within six walking steps, even around corners. You can walk away and return later. The map remembers explored passages, with food in green and unusual finds in pink. Spending too long on one floor draws distant sleepers into the hunt.
+
+- The pouch holds five vials and scrolls. Use a lens to identify one safely, or drink or read it to learn by experience. Colors change with each expedition. Your discovery journal remembers across floors and saves. Start with two lenses and find more in archives.
+- You can drop a find on an empty tile and recover it later. An identified **Slumber** scroll has a choice. Read it to freeze nearby enemies for four turns or lay it underfoot to block melee. Lifting a laid ward destroys it.
+- Sealed coffers contain rare or better gear. A **?** marks an untested piece. It has a one-in-three chance to bind when equipped. Inspect it with a lens first or take the risk. A **!** marks a curse. A moonwell, Release scroll or 30 gold in the item panel lets you remove a bound item.
+
+| Enemy | First floor | What to watch for |
+| --- | ---: | --- |
+| Gilt Jackal | 1 | Steals up to 12 gold on a hit and runs. Shoot it to get your coins back. |
+| Glass Adder | 1 | A bite poisons you for four turns. A blood potion or moonwell cures it. |
+| Rust Maw | 2 | Strips up to 15 percentage points of armor. A forge, moonwell, Release scroll or descent repairs it. |
+| Ash Seer | 3 | Marks your tile for a heavy attack. Step away or freeze the caster before it fires. |
+
+Older saves keep their current floor, equipment and resources. They gain food, one ration and two lenses. Newly generated floors use the expanded item and enemy tables.
+
 ## Survive the crypt
 
 Follow either side passage to the north vault, grab the golden key, then walk onto the round portal in the entry hall. On floor five, defeat the Last Iris. Explore for treasure and level up to choose permanent bonuses for the current run.
@@ -64,19 +83,21 @@ Follow either side passage to the north vault, grab the golden key, then walk on
 | Space or 1 | Strike up to two tiles ahead |
 | 2 | Void Bolt, 3 MP |
 | 3 | Frost Nova, 5 MP, freezes nearby enemies for three enemy phases |
-| 4 or H | Restore up to 16 HP plus potion bonuses |
+| 4 or H | Restore up to 16 HP plus potion bonuses and cure poison |
+| F | Eat a ration |
+| Comma | Take the find underfoot |
 | G | Spend 30 gold for Goldstorm, dealing 24 damage to nearby foes |
 | R or period | Wait and recover 3 MP |
 | I / M / L | Inventory, map, adventure log |
 | ? / Esc | Instructions, settings, or close a panel |
 
-On a phone, the left pad moves and turns. The two curved arrows turn you. On the right, the top row casts Frost Nova and Void Bolt. The bottom row holds potions and the sword. Tap the portrait for inventory, resting and Goldstorm, the minimap for the full floor, or the gear for sound, camera, motion and saves.
+On a phone, the left pad moves and turns. The two curved arrows turn you. On the right, the top row casts Frost Nova and Void Bolt. The bottom row holds potions and the sword. Tap the portrait for inventory, resting and Goldstorm, the minimap for your explored map, or the gear for sound, camera, motion and saves.
 
 **Settings → Interface size** offers Compact, Auto and Large. Auto enlarges the controls, status bars and inventory when you unfold a phone or use a large touch screen. The choice is saved in this browser and applies to every hero.
 
 The third-person camera moves closer and looks down in tight corners. Turn or take a step into open space to pull the view back. Turn off **Motion effects** for instant turns and steps.
 
-Walk into an adjacent enemy to attack. Click or tap a monster to strike it or cast a bolt at range. Tap empty ground to advance. Swipe to move or turn, or use the touch controls. Walk onto a treasure tile to collect it.
+Walk into an adjacent enemy to attack. Click or tap a monster to strike it or cast a bolt at range. Tap empty ground to advance. Swipe to move or turn, or use the touch controls. Keys, coins, regular chests and room rewards are collected as you walk.
 
 Explore the side wings to find the Cinder Forge for extra sword damage, the Forbidden Archive for stronger magic, and a Moonwell to heal and refill mana. Search the Gilded Hoard, Bone Chapel, Bat Roost, and Amethyst Grotto for supplies. Orange diamonds on the map mark one-use blood runes. They deal 4 damage to you or 12 to a monster. You can lure pursuers onto them.
 
@@ -86,7 +107,7 @@ Each valid action gives enemies a turn. Opening panels, turning in place and cha
 
 ## Source
 
-- [Game rules and progression](src/game.js) and [floor generation](src/generate.js)
+- [Game rules and progression](src/game.js), [survival and discoveries](src/survival.js) and [floor generation](src/generate.js)
 - [World geometry and materials](src/dungeon.js)
 - [Renderer](src/view.js), [camera and movement](src/camera.js), [hero models](src/hero.js), [architectural details](src/ornaments.js) and [combat effects](src/sorcery.js)
 - [Classes, appearance and save slots](src/saves.js)

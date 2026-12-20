@@ -38,7 +38,7 @@ Open a PR against `main` with a descriptive title in the same style as a commit 
 
 ### Continuous integration
 
-**Rogueslop CI** runs on pull requests to `main`, pushes to `main` and manual dispatch. Its **Test and build** job uses Node 22, the lockfile and a pinned Chromium headless shell. It checks the hosting scripts, runs the simulations, builds the web and standalone editions and tests both in a browser. The job has read-only access, needs no deployment credentials and leaves the live game alone.
+**Rogueslop CI** runs on all pull requests, including those targeting a dependent branch, as well as pushes to `main` and manual dispatch. Its **Test and build** job uses Node 22, the lockfile and a pinned Chromium headless shell. It checks the hosting scripts, runs the simulations, builds the web and standalone editions and tests both in a browser. The job has read-only access, needs no deployment credentials and leaves the live game alone.
 
 Run `npm run check` before `npm run test:browser` to test a fresh build locally. The browser test uses installed Google Chrome by default. To match CI, run `./node_modules/.bin/playwright-core install --only-shell chromium` and then `ROGUESLOP_CHROMIUM=bundled npm run test:browser`. The test starts the production handler on a temporary loopback port and uses a disposable profile.
 

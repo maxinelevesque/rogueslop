@@ -684,7 +684,28 @@ export function buildDungeon(scene, g, tex) {
     const fire = glow(x, 0.21, z, 2.64, 0xff2411, 0.48)
     runes.push({ trap, mark, warning, fire })
   }
-  for (const item of g.loot) {
+  const marks = g.units
+    .filter((u) => u.type === 'seer')
+    .map((unit) => {
+      const ring = panel(tex.rune, 0, 0.085, 0, 2.75, 2.75, 0xff7668)
+      ring.rotation.x = -pi / 2
+      return { unit, ring }
+    })
+  function addPickup(item) {
+    // Reuse a collected sprite when the same vial or scroll is set down again.
+    const old =
+      item.label &&
+      pickups.find(
+        (p) => p.item.label === item.label && p.item.ward === item.ward && !g.loot.includes(p.item),
+      )
+    if (old) {
+      old.item = item
+      for (const part of [old.sprite, old.shine, old.shade]) {
+        part.position.x = item.x * TILE
+        part.position.z = item.z * TILE
+      }
+      return
+    }
     const x = item.x * TILE,
       z = item.z * TILE,
       box = item.type === 'chest',
@@ -694,7 +715,7 @@ export function buildDungeon(scene, g, tex) {
     const raised = box && g.rooms.some((r) => r.kind === 'treasury' && r.x === item.x && r.z === item.z)
     const size = box ? 1.05 : key ? 1.18 : forge ? 1.5 : 0.78
     const sprite = prop(
-      spring ? 'frost' : item.type,
+      spring ? 'frost' : item.label || item.type,
       x,
       z,
       size,
@@ -705,11 +726,24 @@ export function buildDungeon(scene, g, tex) {
       0.6,
       z,
       box ? 2.68 : 2.14,
-      item.type === 'potion' ? 0xff164b : spring ? 0x2affed : 0xffad12,
+      item.type === 'potion'
+        ? 0xff164b
+        : item.label || item.type === 'coffer'
+          ? 0xdb73ff
+          : item.type === 'ration'
+            ? 0x9fff69
+            : spring
+              ? 0x2affed
+              : 0xffad12,
       0.38,
     )
-    pickups.push({ sprite, shine, shade: shadow(x, z, box ? 1.72 : 1.16), item, y: sprite.position.y })
+    const shade = item.ward
+      ? panel(tex.seal, x, 0.08, z, 2.7, 2.7, 0x56ffff)
+      : shadow(x, z, box ? 1.72 : 1.16)
+    if (item.ward) shade.rotation.x = -pi / 2
+    pickups.push({ sprite, shine, shade, item, y: sprite.position.y })
   }
+  g.loot.forEach(addPickup)
   for (const chunk of opaque.values()) {
     add(new T.Mesh(mergeGeometries(chunk), stone), 0, 0, 0)
     for (const geo of chunk) geo.dispose()
@@ -724,6 +758,7 @@ export function buildDungeon(scene, g, tex) {
       flare.power = kind === 'swing' ? 6 : kind === 'goldstorm' ? 32 : 17
     },
     pickups,
+    addPickup,
     burn,
     update(t, cam, player) {
       if (player) stone.uniforms.hero.value.copy(player)
@@ -785,8 +820,16 @@ export function buildDungeon(scene, g, tex) {
         mark.visible = warning.visible = fire.visible = g.traps.includes(trap)
         warning.position.y = 0.58 + 0.09 * Math.sin(t * 3)
       }
+      for (const { unit, ring } of marks) {
+        ring.visible = !!unit.mark && unit.hp > 0
+        if (ring.visible) {
+          ring.position.set(unit.mark.x * TILE, 0.085, unit.mark.z * TILE)
+          ring.rotation.z = t * 1.4
+        }
+      }
       for (const { sprite, shine, shade, item, y } of pickups) {
-        sprite.visible = shine.visible = shade.visible = g.loot.includes(item)
+        shade.visible = g.loot.includes(item)
+        sprite.visible = shine.visible = shade.visible && (item.x !== g.x || item.z !== g.z)
         if (item.type !== 'chest') sprite.position.y = y + Math.sin(t * 2.8) * 0.09
       }
     },

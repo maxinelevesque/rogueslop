@@ -144,7 +144,8 @@ function run(seed) {
       .filter((u) => distance(g, u) <= 3.5 && clear(g, g, u))
       .sort((a, b) => distance(a, g) - distance(b, g))
     const target = near[0]
-    if (g.hp < 14 && g.potions) act(g, 'potion')
+    if ((g.hp < 14 || g.poison) && g.potions) act(g, 'potion')
+    else if (g.food <= 30 && g.rations && !target) act(g, 'eat')
     else if (g.mp >= 5 && near.some((u) => !u.frozen) && (near.length > 1 || target.boss)) act(g, 'frost')
     else if (target && (g.mp >= 3 || distance(g, target) <= 2)) {
       if (!targets(g, 7).includes(target)) act(g, 'right')

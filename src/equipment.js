@@ -1,6 +1,7 @@
 // Permanent gains (including old saves) stay on the hero. Equipment is always
 // calculated from the items currently worn, never added to the saved base twice.
 import { random } from './generate.js'
+import { bound, provisionSurvival } from './survival.js'
 
 export const slots = {
   weapon: 'Weapon',
@@ -151,6 +152,7 @@ export function describe(item) {
 // Give pre-armory saves the same starting choices without resetting their room,
 // relics, gold or permanent attributes. Running this on a current save is a no-op.
 export function provision(g) {
+  provisionSurvival(g)
   if (Array.isArray(g.gear)) return g
   const role = g.hero.role
   const house = heirlooms[role][1]
@@ -215,7 +217,8 @@ export function stats(g, equipment = g.worn) {
     add(result, perk, g.talents[key])
     if (g.talents[key] === 3) add(result, mastery)
   }
-  result.armor = Math.min(60, result.armor)
+  result.armor = Math.max(0, Math.min(60, result.armor) - g.rust)
+  if (g.food <= 15) result.power = Math.max(1, result.power - 2)
   result.crit = Math.min(60, result.crit)
   result.warding = Math.min(4, result.warding)
   return result
@@ -238,6 +241,18 @@ export function manage(g, action, id) {
   if (!item) return
   const equipped = g.worn[item.slot] === id
   const { name } = describe(item)
+  if (action === 'appraise') {
+    if (!g.lenses || item.seal !== 'unknown') return
+    g.lenses--
+    item.seal = item.hexed ? 'cursed' : 'safe'
+    return name + (bound(item) ? ' is cursed!' : ' is safe.')
+  }
+  if (action === 'cleanse') {
+    if (!bound(item) || g.gold < 30) return
+    g.gold -= 30
+    item.seal = 'safe'
+    return 'Curse lifted from ' + name + '.'
+  }
   if (action === 'pin') {
     item.pinned = !item.pinned
     return name + (item.pinned ? ' locked.' : ' unlocked.')
@@ -255,11 +270,13 @@ export function manage(g, action, id) {
     item.rank++
     return 'Forged ' + describe(item).name + ' for ' + due + ' gold.'
   }
-  if (action !== 'equip') return
+  if (action !== 'equip' || bound(worn(g, item.slot))) return
+  if (item.seal === 'unknown') item.seal = item.hexed ? 'cursed' : 'safe'
   if (equipped) delete g.worn[item.slot]
   else g.worn[item.slot] = id
   const s = stats(g)
   g.hp = Math.min(g.hp, s.maxHp)
   g.mp = Math.min(g.mp, s.maxMp)
+  if (bound(item)) return name + ' binds to you! Hunger quickens.'
   return (equipped ? 'Removed ' : 'Equipped ') + name + '.'
 }

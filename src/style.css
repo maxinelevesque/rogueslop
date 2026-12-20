@@ -1612,3 +1612,117 @@ dialog:has(#atlas) .legend {
     height: 0.5rem;
   }
 }
+
+/* Survival controls only occupy the field while there is a choice to make. */
+#conditions {
+  position: absolute;
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  top: calc(var(--edge) + env(safe-area-inset-top) + max(125px, 7.8rem));
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  max-width: 46vw;
+  font-size: clamp(19px, 3.2vw, 1.4rem);
+  line-height: 1;
+}
+#danger,
+#hunger,
+#take {
+  background: linear-gradient(#322043f7, #160d24f7);
+  border: 2px solid #c68d5a;
+  box-shadow:
+    0 0 0 2px #160d24,
+    inset 0 2px #ffffff24,
+    0 4px 14px #11072080;
+  padding: 6px 10px;
+  text-shadow: 0 2px #160d24;
+  color: #ffe09d;
+}
+#danger {
+  border-color: #bc536f;
+  color: #ffadbc;
+}
+#hunger {
+  min-height: 46px;
+}
+#take:not([hidden]) {
+  position: absolute;
+  bottom: calc(var(--unit) + var(--edge) + 2.2rem);
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(94vw, 26rem);
+  font:
+    1rem/1.16 Pixel,
+    monospace;
+  min-height: 56px;
+}
+#take small {
+  display: block;
+  font:
+    1.25rem/1 VT,
+    monospace;
+  margin-top: 3px;
+  color: #ead2ff;
+}
+#take svg {
+  width: 2.25rem;
+  flex: none;
+}
+@media (any-pointer: coarse), (max-width: 760px) {
+  #take:not([hidden]) {
+    bottom: calc(var(--dock) + 2 * var(--skill) + var(--spacing) + 16px);
+    font-size: min(4.4vw, 1.1rem);
+  }
+}
+@media (max-width: 559px) and (orientation: portrait) {
+  #conditions {
+    top: calc(122px + env(safe-area-inset-top));
+    max-width: 90vw;
+    display: flex;
+    align-items: center;
+  }
+  #hud:has(#conditions > :not([hidden])) #location {
+    top: calc(188px + env(safe-area-inset-top));
+  }
+  #hud:has(#take:not([hidden])) #feed {
+    bottom: calc(var(--dock) + 2 * var(--skill) + var(--spacing) + 105px);
+  }
+}
+@media (min-width: 560px) and (any-pointer: coarse), (min-width: 560px) and (max-width: 760px) {
+  #take:not([hidden]) {
+    left: auto;
+    right: calc(var(--edge) + env(safe-area-inset-right));
+    translate: none;
+    max-width: 39vw;
+  }
+}
+@media (orientation: landscape) and (max-height: 499px) {
+  #conditions {
+    top: calc(104px + env(safe-area-inset-top));
+    max-width: 32vw;
+    font-size: 18px;
+    gap: 3px;
+  }
+  #danger,
+  #hunger {
+    padding: 3px 6px;
+  }
+  #take:not([hidden]) {
+    left: auto;
+    right: calc(var(--edge) + env(safe-area-inset-right));
+    translate: none;
+    max-width: 39vw;
+    bottom: calc(var(--dock, 14px) + 2 * var(--skill, 50px) + var(--spacing, 9px) + 8px);
+    padding: 4px 6px;
+    gap: 4px;
+    font-size: min(2.4vw, 1rem);
+  }
+  #take small {
+    font-size: 18px;
+  }
+}

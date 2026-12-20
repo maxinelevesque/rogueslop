@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium } from 'playwright-core'
+import { newGame } from '../src/game.js'
 import { gameServer } from '../hosting/serve.mjs'
 
 const root = new URL('../dist/', import.meta.url)
@@ -56,6 +57,82 @@ async function checkInventory(page) {
   assert.ok(layout.independent, 'Scrolling an item must keep the pack in place')
   assert.ok(layout.tab >= 21 && layout.text >= 25, 'Unfolded menus need larger labels and descriptions')
   return layout.text
+}
+
+async function checkSurvival(page, mobile, press, ready, save) {
+  // Put a real generated vial in reach without a fight interrupting the layout
+  // checks. Start just one step from the hunger warning.
+  const run = newGame(8)
+  run.food = 36
+  run.units = []
+  run.x = 1
+  run.z = -1
+  await page.evaluate((run) => {
+    localStorage.setItem('undercrypt-1-slots', JSON.stringify([run]))
+  }, run)
+  await page.reload()
+  await ready()
+  await press('#menu [data-action="load-0"]')
+  const move = () => (mobile ? press('#touch [data-action="forward"]') : page.keyboard.press('w'))
+  await move()
+  assert.equal((await save()).journal.lilac.count, 0)
+  await page.locator('#take').waitFor()
+  if (mobile) {
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [568, 320],
+      [796, 704],
+      [643, 583],
+    ]) {
+      await page.setViewportSize({ width, height })
+      const fits = await page.evaluate(() => {
+        const box = (id) => document.getElementById(id).getBoundingClientRect()
+        const controls = ['take', 'hunger', 'belt', 'touch', 'utilities', 'hero'].map(box)
+        const clear = (a, b) =>
+          a.right <= b.left || b.right <= a.left || a.top >= b.bottom || b.top >= a.bottom
+        return controls
+          .slice(0, 2)
+          .every(
+            (a, i) =>
+              a.height >= 44 &&
+              a.left >= 0 &&
+              a.right <= innerWidth &&
+              a.top >= 0 &&
+              a.bottom <= innerHeight &&
+              controls.slice(i + 1).every((b) => clear(a, b)),
+          )
+      })
+      assert.ok(fits, 'Survival controls overlap at ' + width + '×' + height)
+    }
+    await press('#take')
+  } else await page.keyboard.press(',')
+  assert.equal((await save()).journal.lilac.count, 1)
+  if (mobile) await press('#hunger')
+  else await page.keyboard.press('f')
+  assert.ok(await page.locator('#hunger').isHidden())
+  assert.equal((await save()).rations, 0)
+  const supplies = async () => {
+    await press('#portrait')
+    await press('[data-action="inv:page:supplies"]')
+  }
+  await supplies()
+  await press('[data-action="inv:identify:lilac"]')
+  assert.equal((await save()).turn, 3)
+  assert.equal((await save()).lenses, 1)
+  assert.match(await page.locator('.mystery').innerText(), /Vitality/)
+  await press('[data-action="inv:use:drop-lilac"]')
+  await page.locator('#take').waitFor()
+  assert.match(await page.locator('#take').innerText(), /Vitality/)
+  await press('#take')
+  await supplies()
+  await press('[data-action="inv:use:try-lilac"]')
+  const result = await save()
+  assert.equal(result.maxHp, 32)
+  assert.equal(result.turn, 6)
+  assert.equal(result.journal.lilac.count, 0)
+  assert.ok(result.journal.lilac.known)
+  console.log('Hunger, optional pickup, identification, drop, recovery and use passed.')
 }
 
 async function play(url, mobile) {
@@ -187,6 +264,7 @@ async function play(url, mobile) {
       await page.keyboard.press('Escape')
       await page.locator('#modal').waitFor({ state: 'hidden' })
     }
+    await checkSurvival(page, mobile, press, ready, save)
     assert.deepEqual(errors, [])
     console.log(
       mobile
