@@ -1,6 +1,55 @@
 // Hand-drawn 16px sprites. The gem and enamel colors follow the set on the
 // character model. Compile runs of the same ink to short, crisp SVG paths.
 const pixels = {
+  ration: [
+    '          ooo   ',
+    '        oohhgo  ',
+    '      oohhgago  ',
+    '    oohhggaabgo ',
+    '   ohhggasgbaao ',
+    '  ohhggaaagabbo ',
+    ' ohhgaagssgabbo ',
+    ' ohggbaagagboo  ',
+    ' oggaaahhaao    ',
+    ' oaaasgghbo     ',
+    ' oabagggbo      ',
+    '  obbaabo       ',
+    '   ooooo        ',
+  ],
+  folio: [
+    '   ooooooooooo  ',
+    '  ohhhhhhhhhggo ',
+    '  ogoggggggoggo ',
+    '   ohhhhhghoooo ',
+    '   ohhaaahgo    ',
+    '   ohabbahgo    ',
+    '   ohhaahhgo    ',
+    '  ohaaahhgo     ',
+    '  ohhhhahgo     ',
+    '  ohahahhgo     ',
+    '  ohhhhhggo     ',
+    ' ooooooooooo    ',
+    'ohhhggggghggo   ',
+    'ogggsssssgsgo   ',
+    ' ooooooooooo    ',
+  ],
+  coffer: [
+    '      oooo      ',
+    '     ohgago     ',
+    '    ohgaaago    ',
+    '   ohgaabbaao   ',
+    '  ohgaaabbabgo  ',
+    ' ohgggggggggggo ',
+    ' ogabbbbbbbabgo ',
+    ' ogabggggggabgo ',
+    ' ogabghwwhgabgo ',
+    ' ogabghoohgabgo ',
+    ' ogabghoohgabgo ',
+    ' ogabggggggabgo ',
+    ' ogabbbbbbbabgo ',
+    ' oggggggggggggo ',
+    '  oooooooooooo  ',
+  ],
   weapon: [
     '            oooo',
     '           owhho',
@@ -178,6 +227,27 @@ const pixels = {
     '       oo       ',
   ],
 }
+const colors = {
+  o: '#0b0619',
+  w: '#fff',
+  h: '#fff2b5',
+  g: '#f5b54d',
+  s: '#994631',
+  a: 'var(--gem)',
+  b: 'var(--enamel)',
+}
+
+export function paintIcon(ctx, slot, color, shade) {
+  const inks = { ...colors, a: color, b: shade }
+  pixels[slot].forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === ' ') continue
+      ctx.fillStyle = inks[row[x]]
+      ctx.fillRect(x, y, 1, 1)
+    }
+  })
+}
+
 const sprites = {}
 for (const [name, rows] of Object.entries(pixels)) {
   const paths = {}
@@ -187,15 +257,6 @@ for (const [name, rows] of Object.entries(pixels)) {
         (paths[m[1]] || '') + 'M' + m.index + ' ' + y + 'h' + m[0].length + 'v1h-' + m[0].length + 'z'
     }
   })
-  const colors = {
-    o: '#0b0619',
-    w: '#fff',
-    h: '#fff2b5',
-    g: '#f5b54d',
-    s: '#994631',
-    a: 'var(--gem)',
-    b: 'var(--enamel)',
-  }
   sprites[name] = Object.entries(paths)
     .map(([c, d]) => '<path fill="' + colors[c] + '" d="' + d + '"/>')
     .join('')
