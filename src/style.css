@@ -1726,3 +1726,111 @@ dialog:has(#atlas) .legend {
     font-size: 18px;
   }
 }
+
+/* Keep occasional actions off the movement pad. */
+#utilities {
+  align-items: flex-start;
+}
+#utilities nav {
+  gap: 9px;
+}
+#field {
+  color: #ffe197;
+  width: clamp(44px, 2.875rem, 64px);
+}
+#field.alert {
+  --hi: #ffe694;
+  --bg: linear-gradient(#88482e, #4d1e45);
+  color: #fff1b6;
+}
+.play.visions #world {
+  filter: hue-rotate(98deg) saturate(1.65);
+}
+.play.dark #world {
+  mask-image: radial-gradient(ellipse, #000 35%, #0009 68%, #0001 98%);
+}
+.fieldPanel {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#modal .fieldPanel .tab {
+  margin: 0;
+  padding: 8px;
+  min-height: max(48px, 2.9rem);
+  font-size: 1.25rem;
+  background: linear-gradient(#523565, #332047);
+  border-color: #996fb1;
+}
+#modal .fieldPanel .tab:disabled {
+  opacity: 0.55;
+}
+#modal .fieldPanel .tab:enabled:is(:hover, :focus-visible),
+#modal .fieldPanel [data-action='take'].tab,
+#modal .fieldPanel [data-action='search'].tab {
+  color: #ffeecb;
+  background: linear-gradient(#8143b0, #582883);
+  border-color: #dba7ff;
+}
+.fieldPanel small,
+.guide small,
+.score small {
+  display: block;
+  color: #dfc2fb;
+  font-size: clamp(18px, 1.13rem, 30px);
+  line-height: 1.1;
+}
+.onGround {
+  border: 1px solid #99713f;
+  padding: 12px;
+  background: #402637;
+  color: #ffda91;
+  display: grid;
+  gap: 9px;
+}
+.onGround > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.onGround svg {
+  width: 2.1rem;
+  flex-shrink: 0;
+}
+.guide,
+.score {
+  padding: 14px 0;
+  border-bottom: 1px solid #76548480;
+  text-align: left;
+  line-height: 1.12;
+}
+.guide {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+.guide b {
+  color: var(--gold);
+  font-weight: normal;
+}
+.guide small,
+.score small {
+  margin: 4px 0;
+}
+.guide img {
+  width: clamp(48px, 5rem, 18vw);
+  image-rendering: pixelated;
+}
+
+#take small svg {
+  width: 1em;
+  height: 1em;
+  color: #ffe69e;
+  vertical-align: text-bottom;
+}

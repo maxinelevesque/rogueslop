@@ -1,9 +1,11 @@
 import { inventory } from './inventory.js'
 import { stats, points, newGearCount } from './equipment.js'
 import { roomAt, chambers } from './generate.js'
-import { findName, hunger, underfoot, labels, pouchCount, pouchSize } from './survival.js'
-import { icon } from './item-art.js'
-import { act, monsters, choose, newGame, floors, gifts, dirs, distance } from './game.js'
+import { findName, hunger, underfoot, identify, pouchCount, pouchSize, isDark } from './survival.js'
+import { groundArt, fieldPanel, guide } from './field.js'
+import { dangerNear, score } from './expedition.js'
+import { inBlast } from './bestiary.js'
+import { act, reach, log, choose, newGame, floors, gifts, dirs, distance } from './game.js'
 import { drawMap } from './map.js'
 import { createView } from './view.js'
 import { audio } from './audio.js'
@@ -38,6 +40,8 @@ const modal = $('#modal')
 const svg = (path) =>
   '<svg aria-hidden="true" viewBox="0 0 16 16"><path fill-rule="evenodd" d="' + path + '"/></svg>'
 const icons = {
+  search:
+    'M4 1H10V2H12V4H13V10H12V11H11L15 15H12L9 12H4V11H2V9H1V4H2V2H4ZM4 4V5H3V8H4V9H5V10H9V9H10V8H11V5H10V4H9V3H5V4Z',
   sound:
     'M1 6H4L8 2H9V14H8L4 10H1ZM11 5H12V6H13V10H12V11H11ZM13 2H14V3H15V5H16V11H15V13H14V14H13V12H14V4H13Z',
   muted: 'M0 6H3L7 2H8V14H7L3 10H0ZM10 5H12V6H14V5H16V7H15V9H16V11H14V10H12V11H10V9H11V7H10Z',
@@ -81,6 +85,7 @@ $('#belt').innerHTML = skills
   )
   .join('')
 $('#settings').innerHTML = svg(icons.settings)
+$('#field').innerHTML = svg(icons.search)
 $('#expand').innerHTML = svg(icons.expand)
 $('#touch').innerHTML = ['left', 'forward', 'right', 'west', 'back', 'east']
   .map(
@@ -140,29 +145,39 @@ function fieldNotices() {
   food.disabled = !g.rations
   food.textContent = hunger(g) + ' · ' + (g.rations ? 'Eat ×' + g.rations : 'No food')
   const danger = []
-  if (g.units.some((u) => u.mark && distance(u.mark, g) === 0)) danger.push('Marked! Move')
+  const hint = dangerNear(g)
+  const item = underfoot(g)
+  $('#field').classList.toggle('alert', !!hint || isDark(g) || !!item)
+  document.body.classList.toggle('visions', !!g.visions)
+  document.body.classList.toggle('dark', isDark(g) || !!g.blindness)
+  if (g.units.some((u) => inBlast(u.mark, g))) danger.push('Marked! Move')
+  if (g.snare) danger.push('Held ' + g.snare)
+  if (g.blindness) danger.push('Blind ' + g.blindness)
+  else if (isDark(g)) danger.push('Dark · Light oil')
+  if (g.chill) danger.push('Chill ' + g.chill)
+  if (g.visions) danger.push('Visions ' + g.visions)
   if (g.poison) danger.push('Poison ' + g.poison)
   if (g.rust) danger.push('Rust −' + g.rust + '%')
+  if (hint) danger.push(hint)
   $('#danger').hidden = !danger.length
-  $('#danger').textContent = danger.join(' · ')
+  $('#danger').textContent = danger.slice(0, 2).join(' · ')
   const take = $('#take')
-  const item = underfoot(g)
   take.hidden = !item
   if (!item) return
   const full = item.label && !item.ward && pouchCount(g) >= pouchSize
-  const [, color, shade] =
-    labels[item.label] || (item.type === 'coffer' ? ['', '#ef8fff', '#6528ac'] : ['', '#ed923b', '#9d472b'])
-  take.dataset.action = full ? 'supplies' : 'take'
+  take.dataset.action = full ? 'field' : 'take'
   take.innerHTML =
-    icon(item.type === 'vial' ? 'ether' : item.type, { color, shade }) +
+    groundArt(item) +
     '<span>' +
-    (item.ward ? 'Break ward' : full ? 'Pouch full · Supplies' : 'Take ' + findName(g, item)) +
+    (item.ward ? 'Break ward' : full ? 'Pouch full · Inspect' : 'Take ' + findName(g, item)) +
     '<small>' +
     (item.ward
       ? 'Destroys scroll · 1 noisy turn'
       : full
-        ? 'Use a find to make space'
-        : '1 turn · wakes nearby foes') +
+        ? 'Swap or use a find'
+        : item.label && !g.journal[item.label].known
+          ? '1 noisy turn · ' + svg(icons.search) + ' to inspect'
+          : '1 turn · wakes nearby foes') +
     '</small></span>'
 }
 
@@ -179,6 +194,8 @@ function hud() {
   )
   $('#barrier').textContent = g.barrier ? 'Ward ' + g.barrier : ''
   $('#barrier').hidden = !g.barrier
+  $('#belt [data-action=strike] .tip').innerHTML =
+    '<b>Strike</b>Hit within ' + Math.floor(reach(g)) + ' tiles'
   $('#belt [data-action=potion] .tip').innerHTML =
     '<b>Potion</b>Restore ' + (16 + s.medicine) + ' HP · Cure poison'
   for (const [key, max] of [
@@ -207,8 +224,8 @@ function hud() {
     .classList.toggle('needed', (g.hp < s.maxHp || g.poison > 0) && g.potions > 0)
   $('#wealth').dataset.action = g.gold < 30 ? 'bag' : 'goldstorm'
   $('#wealth').setAttribute('aria-label', g.gold < 30 ? 'Gold and keys' : 'Cast Goldstorm for 30 gold')
-  $('#keys').textContent = Number(g.key)
-  $('#floor').textContent = 'FLOOR ' + String(g.floor).padStart(2, '0')
+  $('#keys').textContent = g.returning ? '♥' : Number(g.key)
+  $('#floor').textContent = (g.returning ? 'ESCAPE · F' : 'FLOOR ') + String(g.floor).padStart(2, '0')
   $('#title').textContent = floors[g.floor - 1]
   $('#sound').innerHTML = svg(options.sound ? icons.sound : icons.muted)
   $('#sound').setAttribute('aria-label', options.sound ? 'Mute sound' : 'Enable sound')
@@ -224,11 +241,13 @@ function hud() {
 const row = (left, right) => '<div class="row"><span>' + left + '</span><span>' + right + '</span></div>'
 const tab = (id, label) => button(id, label, 'tab')
 const objective = () =>
-  g.boss
-    ? 'Defeat the Last Iris in the north vault.'
-    : g.key
-      ? 'Step onto the portal in the entry hall.'
-      : 'Take a side passage to the north vault. Bring the golden key back to the portal.'
+  g.returning
+    ? 'Carry the Heart to the entry portal. Escape from floor one.'
+    : g.boss
+      ? 'Defeat the Last Iris in the north vault.'
+      : g.key
+        ? 'Step onto the portal in the entry hall.'
+        : 'Take a side passage to the north vault. Bring the golden key back to the portal.'
 function show(which) {
   panel = which
   bag = null
@@ -285,7 +304,36 @@ function show(which) {
           )
         })
         .join('') +
+      tab('scores', 'Hall of heroes') +
       tab('close', 'Back')
+  } else if (which === 'scores') {
+    title = 'Hall of heroes'
+    const scores = book.chronicle.scores
+    content =
+      '<div class="sub">BEST RUNS ON THIS DEVICE</div>' +
+      (scores
+        .map(
+          (r) =>
+            '<article class="score">' +
+            row(escapeHTML(r.hero.name) + ' · ' + escapeHTML(r.hero.role), r.score + ' pts') +
+            '<small>' +
+            (r.status === 'won' ? 'Escaped' : 'Fell on F' + r.floor) +
+            ' · Lv ' +
+            r.level +
+            ' · ' +
+            r.turn +
+            ' turns</small><div>' +
+            escapeHTML(r.cause || '') +
+            '</div></article>',
+        )
+        .join('') || '<p>Finish an expedition to record your score here.</p>') +
+      tab('slots', 'Saved games')
+  } else if (which === 'field') {
+    title = 'Field actions'
+    content = fieldPanel(g)
+  } else if (which === 'bestiary') {
+    title = 'Bestiary'
+    content = guide(g, view) + tab('field', 'Back to field actions')
   } else if (which === 'replace') {
     const prev = book.slots[slot]
     title = 'Replace slot ' + (slot + 1) + '?'
@@ -300,30 +348,30 @@ function show(which) {
   } else if (which === 'help') {
     title = 'How to Play'
     content =
-      '<p>Reach the fifth floor and defeat the Last Iris. The dead start over. Your run saves after every action.</p><p class="gold">' +
+      '<p>Defeat the Last Iris on floor five, then carry its Heart back up through the entry portals. The dead start over. Your run saves after every action.</p><p class="gold">' +
       objective() +
       '</p>' +
+      row('Field actions / search', 'X / C') +
+      row('Shoot an arrow / light oil', 'B / O') +
       row('Move / strafe', 'W A S D') +
       row('Switch camera', 'V') +
       row('Turn 90° for free', 'Q / E or ← / →') +
-      row('Strike within 2 tiles', 'Space or 1') +
+      row('Strike within ' + Math.floor(reach(g)) + ' tiles', 'Space or 1') +
       row('Void Bolt / Frost Nova', '2 / 3') +
       row('Goldstorm • 30 gold', 'G') +
       row('Drink potion', '4 or H') +
       row('Take a find / eat', ', / F') +
       row('Wait • recover 3 MP', '. or R') +
       row('Inventory / map / log', 'I / M / L') +
-      '<p>On touchscreens, move and turn on the left. Attack or drink a potion on the right. Tap your portrait for inventory, Goldstorm and resting.</p><p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Walk over ordinary loot. For a vial, scroll, ration or sealed coffer, step onto it and choose Take. Walk away to leave it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova stops foes for at least three turns.</p>' +
+      '<p>On touchscreens, move and turn on the left. Attack or drink a potion on the right. Tap your portrait for inventory, Goldstorm and resting.</p><p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Tap the magnifier for Field actions. Search when you notice a draft or uneven stone. Switch Pickup to Always ask to walk past ordinary loot. Step onto a find to inspect it or choose Take. Walk away to leave it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova stops foes for at least three turns.</p>' +
       '<p>Tap your portrait or press I. Equip matching gear for set bonuses, spend gold to forge it, or sell unlocked spares. Gear changes are free. Supplies take a turn. Each level grants a relic and a talent point.</p>' +
-      '<p class="gold">Every turn costs food. Rings add 25% and each bound item adds 50%. Eat a ration at 50 food or less. At 15 food you lose 2 melee. At zero, you lose 1 HP per turn.</p>' +
+      '<p class="gold">Every turn costs food. Each ring adds 25% and each bound item adds 50%. Eat a ration at 50 food or less. At 15 food you lose 2 melee. At zero, you lose 1 HP per turn.</p>' +
       '<p>Look for food at the north vault, bat roost and moonwell. Taking optional loot wakes foes within six steps. Linger too long and distant foes start hunting.</p>' +
       '<p>In Supplies, use a lens to identify a find or try it blind. Labels change each run. Archives replenish lenses. A sealed item can bind when worn. Remove curses at a moonwell, with a Release scroll or for 30 gold.</p>' +
-      Object.values(monsters)
-        .filter((m) => m.trait)
-        .map((m) => '<p><b class="ice">' + m.name + '</b> · ' + m.trait + '</p>')
-        .join('') +
+      '<p>Use the magnifier to identify a find before picking it up. Throw vials or zap a wand at the closest foe ahead. Each wand has its own charges. A thrown spare weapon can be recovered near the impact.</p>' +
+      '<p>Search around suspicious chests for mimics. Dark rooms limit sight until you light oil. Sleeping enemies may ignore you until disturbed. See the Bestiary under Field actions for the ones you have met.</p>' +
       '<p>Elite treasure guards drop rare gear. Ironclad resists melee, Hexproof resists spells and Hollow drains mana on hit.</p>' +
-      '<p>Orange diamonds mark blood runes. They shatter on contact, costing you 4 HP or an enemy 12 HP. Lure pursuing monsters across them.</p>' +
+      '<p>Orange diamonds mark traps. Blood runes are visible without searching. They shatter on contact, costing you 4 HP or an enemy 12 HP. Lure pursuing monsters across them.</p>' +
       tab('close', 'Back')
   } else if (which === 'map') {
     title = floors[g.floor - 1]
@@ -338,7 +386,7 @@ function show(which) {
       Math.round((100 * Object.keys(g.seen).length) / Object.keys(g.tiles).length) +
       '% charted' +
       '</div>' +
-      '<canvas id="atlas" width="650" height="494"></canvas><div class="legend"><span class="ice">You</span><span class="hurt">Enemy</span><span class="gold">Treasure</span><span style="color:#9fff69">Food</span><span style="color:#efa7ff">Find</span><span class="violet">Portal</span><span class="trap">Rune</span></div><p>' +
+      '<canvas id="atlas" width="650" height="494"></canvas><div class="legend"><span class="ice">You</span><span class="hurt">Enemy</span><span class="gold">Treasure</span><span style="color:#9fff69">Food</span><span style="color:#efa7ff">Find</span><span class="violet">Portal</span><span class="trap">Trap</span></div><p>' +
       objective() +
       '</p>' +
       tab('close', 'Close map')
@@ -387,7 +435,7 @@ function show(which) {
         )
         .join('')
   } else {
-    title = which === 'won' ? 'The Iris Falls' : 'You Died'
+    title = which === 'won' ? 'You Escaped' : 'You Died'
     content =
       picture(which === 'won' ? 'knight' : 'bones') +
       '<p>' +
@@ -395,7 +443,8 @@ function show(which) {
         ? 'You broke the curse of the Undercrypt.'
         : escapeHTML(g.messages.at(-1)?.text || 'The crypt claims another soul.')) +
       '</p>' +
-      row('Floor', g.floor) +
+      row('Score', score(g)) +
+      row('Deepest floor', g.deepest) +
       row('Turns', g.turn) +
       row('Enemies slain', g.kills) +
       row('Gold', g.gold) +
@@ -548,7 +597,7 @@ $('#identity').addEventListener('submit', (e) => {
   if (screen !== 'create') return
   sounds.play('descend')
   $('#heroName').blur()
-  launch(newGame(undefined, { ...draft, name: $('#heroName').value }))
+  launch(newGame(undefined, { ...draft, name: $('#heroName').value }, book.chronicle.grave))
 })
 function input(action, uid) {
   if (!view || !action) return
@@ -581,7 +630,7 @@ function input(action, uid) {
       selectingNew = false
       return show('slots')
     }
-    if (action === 'slots') return show('slots')
+    if (action === 'slots' || action === 'scores') return show(action)
     if (cmd === 'replace') {
       slot = i
       return show('replace')
@@ -607,11 +656,21 @@ function input(action, uid) {
     }
     return
   }
+  if (panel === 'field' && (action === 'pickup-mode' || action === 'inspect-find')) {
+    if (action === 'pickup-mode') g.manual = !g.manual
+    else {
+      const message = identify(g, underfoot(g)?.label)
+      if (!message) return
+      log(g, message, 'ice')
+    }
+    save()
+    return show('field')
+  }
   if (action === 'supplies') {
     show('bag')
     return bag.handle('inv:page:supplies')
   }
-  if (['map', 'bag', 'settings', 'help', 'log', 'close'].includes(action)) {
+  if (['field', 'bestiary', 'map', 'bag', 'settings', 'help', 'log', 'close'].includes(action)) {
     sounds.play('click')
     show(panel === action || action === 'close' ? '' : action)
     return
@@ -640,7 +699,7 @@ function input(action, uid) {
     return
   }
   if (screen !== 'play') return
-  if (panel && panel !== 'bag') return
+  if (panel && panel !== 'bag' && panel !== 'field') return
   if (panel) show('')
   const list = act(g, action, uid)
   if (['strike', 'bolt', 'frost'].includes(action) && list[0]?.kind !== 'miss') selected = action
@@ -648,6 +707,10 @@ function input(action, uid) {
   save()
 }
 const keys = {
+  x: 'field',
+  c: 'search',
+  b: 'shoot',
+  o: 'lantern',
   v: 'toggle-thirdPerson',
   w: 'forward',
   s: 'back',
@@ -678,7 +741,7 @@ const keys = {
 }
 let previous = 0
 window.addEventListener('keydown', (event) => {
-  if (event.metaKey || event.altKey || event.ctrlKey || event.target.matches?.('select')) return
+  if (event.metaKey || event.altKey || event.ctrlKey || event.target.matches?.('select,input')) return
   const k = event.key.toLowerCase()
   if (screen !== 'play') {
     if (k === 'escape' && view) {
@@ -742,7 +805,7 @@ world.addEventListener('pointerup', (e) => {
     return
   }
   const target = view.pick(e.clientX, e.clientY)
-  if (target?.unit) input(distance(g, target.unit) > 2.01 ? 'bolt' : 'strike', target.unit.uid)
+  if (target?.unit) input(distance(g, target.unit) > reach(g) ? 'bolt' : 'strike', target.unit.uid)
   else if (target?.item) {
     const u = target.item
     const [x, z] = dirs[g.dir]

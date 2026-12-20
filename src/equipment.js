@@ -1,7 +1,8 @@
 // Permanent gains (including old saves) stay on the hero. Equipment is always
 // calculated from the items currently worn, never added to the saved base twice.
 import { random } from './generate.js'
-import { bound, provisionSurvival } from './survival.js'
+import { arms, ringPowers } from './catalog.js'
+import { bound, provisionSurvival, wornAt, wearing } from './survival.js'
 
 export const slots = {
   weapon: 'Weapon',
@@ -141,11 +142,14 @@ export function describe(item) {
   const family = houses[item.house]
   const [base, key, value] = item.heirloom
     ? [heirlooms[item.heirloom][0], ...heirlooms[item.heirloom].slice(2)]
-    : family.pieces[item.slot]
+    : item.pattern !== undefined
+      ? arms[item.slot][item.pattern]
+      : family.pieces[item.slot]
   const stats = { [key]: value + (item.rank + Number(item.floor >= 4)) * (growth[key] ?? 1) }
   for (const mod of item.mods) stats[mod] = affixes[mod][1]
   const prefix = item.mods.length ? affixes[item.mods[0]][0] + ' ' : ''
-  const name = prefix + base + (item.rank ? ' +' + item.rank : '')
+  const rune = item.ringPower && item.seal !== 'unknown' ? ' of ' + ringPowers[item.ringPower][0] : ''
+  const name = prefix + base + rune + (item.rank ? ' +' + item.rank : '')
   return { name, stats, family, key }
 }
 
@@ -185,14 +189,23 @@ export function lootDice(g, x, z, salt) {
 }
 export function award(g, dice, { slot, house, minTier = 0 } = {}) {
   const pick = (list) => list[Math.floor(dice() * list.length)]
+  const rolled = !house
   house ??= pick(Object.keys(houses))
   slot ??= pick(Object.keys(slots))
   const roll = dice() + 0.065 * (g.floor - 1)
   const tier = Math.max(minTier, roll < 0.42 ? 0 : roll < 0.8 ? 1 : roll < 0.98 ? 2 : 3)
-  const keys = Object.keys(affixes).filter((key) => key !== houses[house].pieces[slot][1])
+  const pattern = rolled && arms[slot] && dice() < 0.6 ? Math.floor(dice() * arms[slot].length) : undefined
+  const primary = pattern !== undefined ? arms[slot][pattern][1] : houses[house].pieces[slot][1]
+  const keys = Object.keys(affixes).filter((key) => key !== primary)
   const mods = []
   while (mods.length < tier) mods.push(keys.splice(Math.floor(dice() * keys.length), 1)[0])
   const item = { id: g.nextItem++, slot, house, floor: g.floor, tier, rank: 0, mods, fresh: true }
+  if (pattern !== undefined) item.pattern = pattern
+  if (rolled && slot === 'ring') {
+    item.ringPower = pick(Object.keys(ringPowers))
+    item.seal = 'unknown'
+    item.hexed = dice() < 1 / 3
+  }
   g.gear.push(item)
   return item
 }
@@ -206,7 +219,8 @@ export function stats(g, equipment = g.worn) {
   const { power, magic, maxHp, maxMp } = g
   Object.assign(result, { power, magic, maxHp, maxMp, pieces })
   for (const item of g.gear) {
-    if (equipment[item.slot] !== item.id) continue
+    if (equipment[item.slot] !== item.id && !(item.slot === 'ring' && equipment.leftRing === item.id))
+      continue
     add(result, describe(item).stats)
     pieces[item.house]++
   }
@@ -217,15 +231,16 @@ export function stats(g, equipment = g.worn) {
     add(result, perk, g.talents[key])
     if (g.talents[key] === 3) add(result, mastery)
   }
-  result.armor = Math.max(0, Math.min(60, result.armor) - g.rust)
+  result.armor = Math.max(0, Math.min(60, result.armor + g.plating) - g.rust)
+  result.power = Math.max(1, result.power - g.drain)
   if (g.food <= 15) result.power = Math.max(1, result.power - 2)
   result.crit = Math.min(60, result.crit)
   result.warding = Math.min(4, result.warding)
   return result
 }
-export const swap = (g, item) => ({
+export const swap = (g, item, slot = wornAt(g, item)) => ({
   ...g.worn,
-  [item.slot]: g.worn[item.slot] === item.id ? undefined : item.id,
+  [slot]: g.worn[slot] === item.id ? undefined : item.id,
 })
 
 // All inventory mutations are turn-free. Consuming supplies goes through act()
@@ -239,13 +254,15 @@ export function manage(g, action, id) {
   }
   const item = g.gear.find((i) => i.id === id)
   if (!item) return
-  const equipped = g.worn[item.slot] === id
+  const equipped = wearing(g, item)
+  const slot = action === 'offhand' ? 'leftRing' : wornAt(g, item)
+  if (action === 'offhand' && (item.slot !== 'ring' || equipped)) return
   const { name } = describe(item)
   if (action === 'appraise') {
     if (!g.lenses || item.seal !== 'unknown') return
     g.lenses--
     item.seal = item.hexed ? 'cursed' : 'safe'
-    return name + (bound(item) ? ' is cursed!' : ' is safe.')
+    return describe(item).name + (bound(item) ? ' is cursed!' : ' is safe.')
   }
   if (action === 'cleanse') {
     if (!bound(item) || g.gold < 30) return
@@ -270,10 +287,10 @@ export function manage(g, action, id) {
     item.rank++
     return 'Forged ' + describe(item).name + ' for ' + due + ' gold.'
   }
-  if (action !== 'equip' || bound(worn(g, item.slot))) return
+  if (!['equip', 'offhand'].includes(action) || bound(worn(g, slot))) return
   if (item.seal === 'unknown') item.seal = item.hexed ? 'cursed' : 'safe'
-  if (equipped) delete g.worn[item.slot]
-  else g.worn[item.slot] = id
+  if (equipped) delete g.worn[slot]
+  else g.worn[slot] = id
   const s = stats(g)
   g.hp = Math.min(g.hp, s.maxHp)
   g.mp = Math.min(g.mp, s.maxMp)

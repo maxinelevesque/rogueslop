@@ -63,10 +63,20 @@ async function checkSurvival(page, mobile, press, ready, save) {
   // Put a real generated vial in reach without a fight interrupting the layout
   // checks. Start just one step from the hunger warning.
   const run = newGame(8)
+  const label = Object.keys(run.journal).find((k) => run.journal[k].effect === 'vitality')
+  const { mouth, path } = run.secrets.find((s) => !s.exit)
+  const end = path.at(-1)
+  Object.assign(
+    run.loot.find((o) => o.type === 'vial'),
+    mouth,
+    { label },
+  )
   run.food = 36
   run.units = []
-  run.x = 1
-  run.z = -1
+  run.encounters.dragon = true
+  run.x = mouth.x - 1
+  run.z = mouth.z
+  run.dir = 1
   await page.evaluate((run) => {
     localStorage.setItem('undercrypt-1-slots', JSON.stringify([run]))
   }, run)
@@ -75,8 +85,19 @@ async function checkSurvival(page, mobile, press, ready, save) {
   await press('#menu [data-action="load-0"]')
   const move = () => (mobile ? press('#touch [data-action="forward"]') : page.keyboard.press('w'))
   await move()
-  assert.equal((await save()).journal.lilac.count, 0)
+  assert.equal((await save()).journal[label].count, 0)
   await page.locator('#take').waitFor()
+  await press('#field')
+  assert.ok(await page.locator('[data-action="inspect-find"]').isVisible())
+  await press('[data-action="pickup-mode"]')
+  assert.equal((await save()).manual, true)
+  assert.equal((await save()).turn, 1)
+  if (mobile) {
+    await press('[data-action="inspect-find"]')
+    assert.match(await page.locator('.onGround').innerText(), /Vitality/)
+    assert.equal((await save()).journal[label].count, 0)
+  }
+  await press('#modal .exit')
   if (mobile) {
     for (const [width, height] of [
       [390, 844],
@@ -104,10 +125,21 @@ async function checkSurvival(page, mobile, press, ready, save) {
           )
       })
       assert.ok(fits, 'Survival controls overlap at ' + width + '×' + height)
+      await press('#field')
+      assert.ok(
+        await page
+          .locator('.fieldPanel')
+          .evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth + 1 &&
+              [...el.querySelectorAll('button')].every((b) => b.offsetHeight >= 44),
+          ),
+      )
+      await press('#modal .exit')
     }
     await press('#take')
   } else await page.keyboard.press(',')
-  assert.equal((await save()).journal.lilac.count, 1)
+  assert.equal((await save()).journal[label].count, 1)
   if (mobile) await press('#hunger')
   else await page.keyboard.press('f')
   assert.ok(await page.locator('#hunger').isHidden())
@@ -117,21 +149,42 @@ async function checkSurvival(page, mobile, press, ready, save) {
     await press('[data-action="inv:page:supplies"]')
   }
   await supplies()
-  await press('[data-action="inv:identify:lilac"]')
+  if (!mobile) {
+    await press('.note summary')
+    await page.locator('.note input').fill('maybe helpful')
+    await press('[data-action="inv:call:' + label + '"]')
+    assert.match(await page.locator('.mystery').innerText(), /maybe helpful/)
+    await press('[data-action="inv:identify:' + label + '"]')
+  }
   assert.equal((await save()).turn, 3)
   assert.equal((await save()).lenses, 1)
   assert.match(await page.locator('.mystery').innerText(), /Vitality/)
-  await press('[data-action="inv:use:drop-lilac"]')
+  await press('[data-action="inv:use:drop-' + label + '"]')
   await page.locator('#take').waitFor()
   assert.match(await page.locator('#take').innerText(), /Vitality/)
   await press('#take')
   await supplies()
-  await press('[data-action="inv:use:try-lilac"]')
+  await press('[data-action="inv:use:try-' + label + '"]')
   const result = await save()
   assert.equal(result.maxHp, 32)
   assert.equal(result.turn, 6)
-  assert.equal(result.journal.lilac.count, 0)
-  assert.ok(result.journal.lilac.known)
+  assert.equal(result.journal[label].count, 0)
+  assert.ok(result.journal[label].known)
+  await press('#field')
+  await press('[data-action="bestiary"]')
+  await page
+    .locator('.guide img')
+    .first()
+    .evaluate((img) => img.decode())
+  await press('#modal .exit')
+  if (mobile) {
+    await press('#field')
+    await press('[data-action="search"]')
+  } else await page.keyboard.press('c')
+  const searched = await save()
+  assert.equal(searched.turn, 7)
+  assert.equal(searched.secrets.length, 0)
+  assert.ok(searched.loot.some((item) => item.type === 'cache' && item.x === end.x && item.z === end.z))
   console.log('Hunger, optional pickup, identification, drop, recovery and use passed.')
 }
 
@@ -176,6 +229,12 @@ async function play(url, mobile) {
       await press('[data-action="inv:equip"]')
       await press('[data-action="inv:item:2"]')
       await press('[data-action="inv:equip"]')
+      await press('[data-action="inv:item:3"]')
+      await press('[data-action="inv:offhand"]')
+      assert.equal((await save()).worn.leftRing, 3)
+      await press('.leftRing')
+      await press('[data-action="inv:equip"]')
+      assert.ok(!(await save()).worn.leftRing)
       await press('[data-action="inv:turn"]')
       assert.ok(
         await page.locator('#paperDoll').evaluate((canvas) => {

@@ -1,10 +1,19 @@
+import { score } from './expedition.js'
 import { provision } from './equipment.js'
 
 // Keep the whole ledger in one atomic localStorage write. A failed write leaves
 // the last good save on disk and the new run available in this tab.
 export const classes = [
   { name: 'Knight', hp: 30, mp: 12, power: 6, magic: 9, icon: 'knight', title: 'Balanced blade and spell' },
-  { name: 'Arcanist', hp: 24, mp: 18, power: 4, magic: 12, icon: 'bolt', title: 'Void magic and deep mana' },
+  {
+    name: 'Arcanist',
+    hp: 24,
+    mp: 18,
+    power: 4,
+    magic: 12,
+    icon: 'bolt',
+    title: 'Void magic and deep mana',
+  },
   {
     name: 'Reaver',
     hp: 34,
@@ -57,6 +66,7 @@ const valid = (g) =>
 export const playable = (g) => g?.status === 'play' || g?.status === 'level'
 export function saveBook(store = storage) {
   const saved = store.get('slots')
+  const chronicle = store.get('chronicle') || { scores: [], grave: null }
   const slots = Array.from({ length: 3 }, (_, i) => {
     const run = saved?.[i] || (!saved && !i ? store.get('run') : null)
     if (!valid(run)) return null
@@ -64,6 +74,7 @@ export function saveBook(store = storage) {
   })
   return {
     slots,
+    chronicle,
     latest() {
       return slots.reduce(
         (winner, run, i) =>
@@ -76,6 +87,29 @@ export function saveBook(store = storage) {
     },
     save(i, g) {
       if (!Number.isInteger(i) || i < 0 || i >= slots.length || !valid(g)) throw Error('Invalid save')
+      if (!playable(g) && !g.recorded) {
+        const { hero, turn, floor, deepest, x, z, status, level } = g
+        const result = {
+          hero,
+          turn,
+          floor,
+          deepest,
+          x,
+          z,
+          status,
+          level,
+          score: score(g),
+          cause: g.messages.at(-1)?.text,
+        }
+        const next = {
+          grave: status === 'dead' ? result : chronicle.grave,
+          scores: [...chronicle.scores, result].sort((a, b) => b.score - a.score).slice(0, 10),
+        }
+        if (store.set('chronicle', next)) {
+          Object.assign(chronicle, next)
+          g.recorded = true
+        }
+      }
       slots[i] = { ...structuredClone(g), savedAt: Date.now() }
       return store.set('slots', slots)
     },

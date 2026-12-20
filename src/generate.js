@@ -1,3 +1,5 @@
+import { bestiary } from './bestiary.js'
+import { vials, scrolls, wands } from './catalog.js'
 // The entry hall has a hand-built 3D portal. Its two side doors are the
 // only fixed connections. Everything beyond them is assembled from a seed.
 export const id = (x, z) => x + ',' + z
@@ -7,9 +9,6 @@ export function random(seed) {
     return seed / 4294967296
   }
 }
-
-export const vials = ['amber', 'jade', 'lilac', 'azure']
-export const scrolls = ['ash', 'rose', 'sun', 'mint']
 
 export const chambers = {
   entry: { name: 'Portal Hall' },
@@ -195,5 +194,105 @@ export function generate(seed, floor, boss, monsters) {
       else loot.push({ ...spot, type: 'vial', label: pick(vials) })
     }
   }
-  return { tiles, rooms, units, loot, traps }
+  const occupied = new Set(
+    [...loot, ...traps, ...units, { x: 0, z: 0 }, { x: 0, z: -4 }].map((p) => id(p.x, p.z)),
+  )
+  const available = Object.keys(bestiary).filter((k) => bestiary[k].depth <= floor)
+  const pool = []
+  const drawSpecies = () => {
+    if (!pool.length) pool.push(...available)
+    return pool.splice(Math.floor(stock() * pool.length), 1)[0]
+  }
+  const annex = rooms.find((r) => Math.abs(r.x) >= 14)
+  let supplyIndex = 0
+  for (const r of rooms.slice(2)) {
+    const inside = (p) => Math.abs(p.x - r.x) <= r.w && Math.abs(p.z - r.z) <= r.d
+    const cells = []
+    for (let x = r.x - r.w; x <= r.x + r.w; x++)
+      for (let z = r.z - r.d; z <= r.z + r.d; z++)
+        if (tiles[id(x, z)] && !occupied.has(id(x, z))) cells.push({ x, z })
+    function place() {
+      if (!cells.length) return
+      const [p] = cells.splice(Math.floor(stock() * cells.length), 1)
+      occupied.add(id(p.x, p.z))
+      return p
+    }
+    const special = r === annex
+    r.den = special
+    r.dark = r.kind === 'crypt' || (special && floor > 1)
+    // Replace generic room guards, leaving elite and signature encounters intact.
+    for (const u of units.filter(inside)) {
+      if (u.elite || !['bat', 'slime', 'skeleton', 'eye'].includes(u.type)) continue
+      const type = drawSpecies()
+      const hp = monsters[type].hp + 2 * (floor - 1)
+      Object.assign(u, { type, hp, max: hp, disguised: type === 'mimic' })
+    }
+    const stockpile = place()
+    if (stockpile) {
+      const type = ['wand', 'quiver', 'band', 'vial', 'wand', 'folio', 'quiver'][supplyIndex++ % 7]
+      const item = { ...stockpile, type }
+      if (type === 'wand') Object.assign(item, { label: pick(wands), charges: 2 + Math.floor(stock() * 4) })
+      if (type === 'vial') item.label = pick(vials)
+      if (type === 'folio') item.label = pick(scrolls)
+      loot.push(item)
+    }
+    if (special) {
+      const treasure = place()
+      if (treasure) loot.push({ ...treasure, type: 'cache' })
+      for (let i = 0; i < 3; i++) {
+        const p = place()
+        if (!p) break
+        const type = i === 0 && floor === 5 ? 'dragon' : drawSpecies()
+        foe(type, p.x, p.z)
+        Object.assign(units.at(-1), { sleeping: true, disguised: type === 'mimic' })
+      }
+    }
+  }
+  for (const [i, t] of traps.entries())
+    if (i % 2 || (floor >= 3 && i > 0)) {
+      t.kind = pick(boss ? ['snare', 'gas', 'warp', 'dart'] : ['snare', 'gas', 'warp', 'dart', 'pit'])
+      t.hidden = true
+    }
+  const secrets = secretPassages(rooms, tiles, stock)
+  return { tiles, rooms, units, loot, traps, secrets }
+}
+
+// Connect two already reachable chambers or carve a blind cache. Neither
+// the key nor the return route ever requires a successful search.
+function secretPassages(rooms, tiles, roll) {
+  const found = []
+  for (const r of rooms.slice(2)) {
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, -1],
+      [0, 1],
+    ]) {
+      const mouth = { x: r.x + dx * r.w, z: r.z + dz * r.d }
+      const path = []
+      for (let i = 1; i <= 6; i++) {
+        const x = mouth.x + i * dx,
+          z = mouth.z + i * dz
+        if (Math.abs(x) <= 3 && z >= -5) break
+        if (tiles[id(x, z)]) {
+          if (path.length) found.push({ path, mouth, exit: { x, z } })
+          break
+        }
+        path.push({ x, z })
+      }
+      if (path.length === 6) found.push({ path: path.slice(0, 2), mouth })
+    }
+  }
+  const out = []
+  for (const shortcut of [true, false]) {
+    const choices = found.filter(
+      (s) =>
+        !!s.exit === shortcut &&
+        !out.some((o) =>
+          o.path.some((p) => s.path.some((q) => Math.abs(p.x - q.x) + Math.abs(p.z - q.z) < 2)),
+        ),
+    )
+    if (choices.length) out.push(choices[Math.floor(roll() * choices.length)])
+  }
+  return out
 }

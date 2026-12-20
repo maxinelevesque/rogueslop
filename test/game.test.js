@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { act, choose, dirs, id, newGame, targets, distance, clear } from '../src/game.js'
+import { act, choose, dirs, id, newGame, targets, distance, visible } from '../src/game.js'
 
 function routes(g) {
   const queue = [[g.x, g.z]],
@@ -135,17 +135,18 @@ test('relic choice persists across JSON save and floor transition', () => {
 // Play by the same actions as the UI. No regeneration trick, stat changes or teleports.
 function run(seed) {
   const g = newGame(seed)
-  for (let i = 0; i < 850 && !['dead', 'won'].includes(g.status); i++) {
+  for (let i = 0; i < 1500 && !['dead', 'won'].includes(g.status); i++) {
     if (g.status === 'level') {
       choose(g, g.level % 3 === 0 ? 1 : 0)
       continue
     }
     const near = g.units
-      .filter((u) => distance(g, u) <= 3.5 && clear(g, g, u))
+      .filter((u) => distance(g, u) <= 3.5 && visible(g, u))
       .sort((a, b) => distance(a, g) - distance(b, g))
     const target = near[0]
     if ((g.hp < 14 || g.poison) && g.potions) act(g, 'potion')
     else if (g.food <= 30 && g.rations && !target) act(g, 'eat')
+    else if (g.snare && !target) act(g, 'wait')
     else if (g.mp >= 5 && near.some((u) => !u.frozen) && (near.length > 1 || target.boss)) act(g, 'frost')
     else if (target && (g.mp >= 3 || distance(g, target) <= 2)) {
       if (!targets(g, 7).includes(target)) act(g, 'right')
@@ -160,11 +161,13 @@ function run(seed) {
   }
   return g
 }
-test('a legal route through five floors can defeat the Last Iris', () => {
+test('a legal route through five floors can defeat the Last Iris and escape', () => {
   for (const seed of [7, 21, 2026]) {
     const g = run(seed)
     assert.equal(g.status, 'won', 'seed ' + seed + ' floor ' + g.floor + ' at turn ' + g.turn)
-    assert.equal(g.floor, 5)
+    assert.equal(g.deepest, 5)
+    assert.equal(g.floor, 1)
+    assert.ok(g.returning)
     assert.ok(g.kills >= 5)
   }
 })

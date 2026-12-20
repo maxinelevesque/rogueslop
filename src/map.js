@@ -1,4 +1,5 @@
-import { id, clear } from './game.js'
+import { trueSight, visionRange } from './survival.js'
+import { id, clear, visible as canSee, distance } from './game.js'
 
 export function fitMap(cells, width, height) {
   const xs = cells.map(([x]) => x),
@@ -33,6 +34,7 @@ export function drawMap(canvas, g, full = false) {
     rect(a, b, scale - 1, '#4e3c67')
   }
   for (const p of g.traps || []) {
+    if (p.hidden && !trueSight(g)) continue
     if (!g.seen[id(p.x, p.z)]) continue
     ctx.save()
     ctx.translate(x + p.x * scale, y + p.z * scale)
@@ -68,9 +70,12 @@ export function drawMap(canvas, g, full = false) {
       rect(p.x, p.z, scale * 0.55, color)
     }
   }
-  for (const u of g.units)
-    if (g.seen[id(u.x, u.z)] && clear(g, g, u))
-      rect(u.x, u.z, Math.round(scale * (u.boss ? 0.75 : 0.44)), '#ff4d60')
+  for (const u of g.units) {
+    if (!g.seen[id(u.x, u.z)]) continue
+    if (canSee(g, u)) rect(u.x, u.z, Math.round(scale * (u.boss ? 0.75 : 0.44)), '#ff4d60')
+    else if (u.disguised && distance(g, u) <= visionRange(g) && clear(g, g, u))
+      rect(u.x, u.z, scale * 0.55, '#ffce56')
+  }
   if (!g.boss) {
     rect(g.gate.x, g.gate.z, scale * 0.72, g.key ? '#6cfff1' : '#db76ff')
     rect(g.gate.x, g.gate.z, scale * 0.38, '#2e1d48')

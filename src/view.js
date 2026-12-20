@@ -1,6 +1,7 @@
 import { denizens } from './denizens.js'
-import { labels } from './survival.js'
-import { vials } from './generate.js'
+import { labels, obscured, visionRange } from './survival.js'
+import { findIcon } from './catalog.js'
+import { looks, portrait as paintCreature } from './creatures.js'
 import { paintIcon } from './item-art.js'
 import { stainedGlass, shaft, border, cobweb } from './ornaments.js'
 import { sorcery } from './sorcery.js'
@@ -56,10 +57,14 @@ async function textures() {
     banner: standard(),
     fire: fireFrames(),
   }
+  for (const type of Object.keys(looks)) t[type] = paintCreature(type)
+  for (const name of ['weapon', 'armor', 'boots', 'ring', 'helm', 'amulet', 'quiver'])
+    t['item-' + name] = canvasMap(16, 16, (c) => paintIcon(c, name, '#ffc155', '#92264c'))
+  t.band = t['item-ring']
+  t.quiver = t['item-quiver']
+  t.cache = t.coffer
   for (const [label, [, color, shade]] of Object.entries(labels)) {
-    t[label] = canvasMap(16, 16, (c) =>
-      paintIcon(c, vials.includes(label) ? 'ether' : 'folio', color, shade),
-    )
+    t[label] = canvasMap(16, 16, (c) => paintIcon(c, findIcon(label), color, shade))
   }
   t.blueFire = t.fire.map((frame) =>
     canvasMap(30, 52, (c) => {
@@ -100,6 +105,11 @@ const colors = {
   bat: 0xd744fc,
   eye: 0xff1853,
   skeleton: 0xffb470,
+}
+const species = Object.keys(monsters)
+for (const [type, [height, hover, color]] of Object.entries(looks)) {
+  dimensions[type] = [height, hover]
+  colors[type] = parseInt(color.slice(1), 16)
 }
 const lerp = T.MathUtils.lerp
 const vec = () => new T.Vector3()
@@ -405,6 +415,7 @@ export async function createView(canvas, g, settings) {
     camera.updateMatrixWorld()
   }
   function updateCharacters(dt, t) {
+    const range = visionRange(g)
     let named = false
     for (let i = characters.length - 1; i >= 0; i--) {
       const c = characters[i],
@@ -416,6 +427,13 @@ export async function createView(canvas, g, settings) {
         characters.splice(i, 1)
         continue
       }
+      const hidden = obscured(g, u)
+      const chest = hidden && u.disguised
+      m.visible = s.visible = distance(g, u) <= range && (!hidden || !!chest)
+      const mask = g.visions && !u.boss ? species[(g.turn + u.uid * 13) % species.length] : u.type
+      m.material.map = chest ? tex.chest : tex[mask]
+      const label = mask !== u.type ? '???' : nameOf(u)
+      if (tag.firstChild.textContent !== label) tag.firstChild.textContent = label
       const phase = motion() && !u.frozen ? t * 3 + u.uid * 1.7 : 0
       const fly = c.floating > 0,
         jelly = u.type === 'slime'
@@ -432,7 +450,8 @@ export async function createView(canvas, g, settings) {
       m.rotation.y = camera.rotation.y
       m.rotation.z = motion() ? Math.sin(phase) * (fly ? 0.061 : 0.01) + Math.sin(c.hit * pi * 3) * 0.09 : 0
       m.scale.set(c.w * (1 - breath) * factor, c.h * (1 + breath) * factor, 1)
-      m.material.color.set(u.frozen ? 0x72eaff : u.elite ? 0xffbe65 : 0xffffff)
+      if (chest) m.scale.set((tex.chest.image.width / tex.chest.image.height) * 1.05, 1.05, 1)
+      m.material.color.set(chest ? 0xffffff : u.frozen ? 0x72eaff : u.elite ? 0xffbe65 : 0xffffff)
       if (c.hit > 0.4) m.material.color.multiplyScalar(2.5)
       s.position.set(c.x, 0.046, c.z)
       if (!fly) {
@@ -446,6 +465,7 @@ export async function createView(canvas, g, settings) {
       const screen = top.project(camera)
       const visible =
         m.visible &&
+        !chest &&
         screen.z < 1 &&
         screen.z > -1 &&
         Math.abs(screen.x) < 1.12 &&
@@ -532,7 +552,8 @@ export async function createView(canvas, g, settings) {
     for (const { object } of hits) {
       const c = characters.find((c) => c.model === object)
       const p = hall.pickups.find((p) => p.sprite === object)
-      if (c && c.model.visible && !c.dying && clear(g, c.unit, g)) return c
+      if (c && c.model.visible && !c.dying && clear(g, c.unit, g))
+        return obscured(g, c.unit) ? { item: c.unit } : c
       if (p && p.sprite.visible && clear(g, p.item, g)) return p
     }
     return null
@@ -560,6 +581,7 @@ export async function createView(canvas, g, settings) {
     setTimeout(() => element.remove(), 420)
   }
   function effects(list) {
+    if (list.some((f) => f.kind === 'descend' || f.kind === 'rebuild')) return floor()
     focus = null
     const targets = []
     for (const fx of list) {
@@ -567,7 +589,6 @@ export async function createView(canvas, g, settings) {
       if (fx.kind === 'turn' || fx.kind === 'step') travel.push(g)
       if (fx.kind === 'swing') swing = 1
       if (['cast', 'frost', 'heal', 'goldstorm'].includes(fx.kind)) spell = 1
-      if (fx.kind === 'descend') floor()
       if (fx.kind === 'drop') hall.addPickup(fx.item)
       if (fx.kind === 'ouch') {
         knock = 1
@@ -605,6 +626,10 @@ export async function createView(canvas, g, settings) {
   return {
     effects,
     inspect,
+    creatureImage(type) {
+      const image = tex[type].image
+      return image.toDataURL?.() || image.src
+    },
     dress,
     preview,
     stop,
