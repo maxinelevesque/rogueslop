@@ -1,6 +1,24 @@
 // Hand-drawn 16px sprites. The gem and enamel colors follow the set on the
 // character model. Compile runs of the same ink to short, crisp SVG paths.
 const pixels = {
+  quiver: [
+    '         oo  oo ',
+    '      oo owoowo ',
+    '     owoowhowho ',
+    '     owhogowgoo ',
+    '     oogogoogo  ',
+    '   oooogogogo   ',
+    '  ohhggggogo    ',
+    '  ogaabbggo     ',
+    '  ogaabbbo      ',
+    ' ogaabbbo       ',
+    ' ogaabbbo       ',
+    ' ogabbbo        ',
+    'oghhggo         ',
+    'ogggso          ',
+    ' ossso          ',
+    '  ooo           ',
+  ],
   ration: [
     '          ooo   ',
     '        oohhgo  ',
