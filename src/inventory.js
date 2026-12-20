@@ -79,6 +79,10 @@ function itemDetails(g, item, s, selling) {
       <h3>${name}</h3></div>
       <button class="lockGear" data-action="inv:pin" aria-label="${item.pinned ? 'Unlock' : 'Lock'} item" aria-pressed="${!!item.pinned}">${lock(item.pinned)}</button>
     </div>
+    <div class="compare"><small>${equipped ? 'If removed' : current ? 'Replaces ' + describe(current).name : 'If equipped'}</small>
+      <div>${changes.join(' ') || 'No change'}</div>
+      ${lower ? '<div class="hurt">Current HP or MP will drop to fit.</div>' : ''}
+    </div>
     <div class="flavor">${family.lore}</div>
     <div class="rolls">${Object.entries(bonuses)
       .map(([k, n]) => `<div><b>${amount(k, n)} ${attributes[k]}</b> <span>${explanation[k]}</span></div>`)
@@ -87,28 +91,24 @@ function itemDetails(g, item, s, selling) {
       <strong>${family.name}</strong> · ${count} worn${count === after ? '' : ' → ' + after}
       ${family.sets.map(([n, perk]) => `<div class="${count >= n ? 'on' : ''}"><b>${n}</b> ${format(perk)} ${count < n && after >= n ? '<em class="heal">Unlock</em>' : count >= n && after < n ? '<em class="hurt">Lose</em>' : ''}</div>`).join('')}
     </section>
-    <div class="compare"><small>${equipped ? 'If removed' : current ? 'Replaces ' + describe(current).name : 'If equipped'}</small>
-      <div>${changes.join(' ') || 'No change'}</div>
-      ${lower ? '<div class="hurt">Current HP or MP will drop to fit.</div>' : ''}
-    </div>
     <div class="itemActions">
     ${
       selling
         ? `<div class="confirm">Sell ${name} for ${price(item)} gold? This is permanent.</div>` +
           btn('cancel', 'Keep') +
           btn('sell', 'Confirm sale', 'sell')
-        : btn('equip', equipped ? 'Unequip' : current ? 'Swap gear' : 'Equip', 'primaryGear') +
+        : btn('equip', equipped ? 'Unequip' : current ? 'Swap' : 'Equip', 'primaryGear') +
           btn(
             'forge',
             due
-              ? 'Forge · ' + due + 'g<small>' + amount(key, upgrade) + ' ' + attributes[key] + '</small>'
+              ? 'Forge ' + due + 'g<small>' + amount(key, upgrade) + ' ' + attributes[key] + '</small>'
               : 'Max rank',
             '',
             !due || g.gold < due,
           ) +
           btn(
             'offer',
-            item.pinned ? 'Locked' : equipped ? 'Worn' : 'Sell · ' + price(item) + 'g',
+            item.pinned ? 'Locked' : equipped ? 'Worn' : 'Sell ' + price(item) + 'g',
             'sell',
             equipped || item.pinned,
           )
@@ -190,6 +190,7 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
     detail = false,
     selected,
     packScroll = 0,
+    loadoutScroll = 0,
     selling = false,
     filter = '',
     rotation = 0,
@@ -240,6 +241,10 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
   }
   function draw(focus, retainPosition = false) {
     const scroll = retainPosition ? (modal.querySelector('.bagBody')?.scrollTop ?? 0) : 0
+    // Wide touch layouts scroll the pack and the inspected item separately.
+    const loadout = modal.querySelector('.loadout')
+    if (loadout?.offsetHeight) loadoutScroll = loadout.scrollTop
+    const detailScroll = retainPosition ? (modal.querySelector('.inspection')?.scrollTop ?? 0) : 0
     const s = stats(g)
     const grid = modal.querySelector('.packGrid')
     if (grid?.offsetHeight) packScroll = grid.scrollTop
@@ -266,6 +271,8 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
     if (tab === 'gear') {
       modal.querySelector('#gearFilter').onchange = (e) => handle('inv:filter:' + e.target.value)
       modal.querySelector('.packGrid').scrollTop = packScroll
+      modal.querySelector('.loadout').scrollTop = loadoutScroll
+      modal.querySelector('.inspection').scrollTop = detailScroll
       view.inspect(modal.querySelector('#paperDoll'), rotation)
     }
     const body = modal.querySelector('.bagBody')

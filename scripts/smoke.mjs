@@ -9,6 +9,55 @@ const server = gameServer(root)
 const errors = []
 let browser
 
+async function checkTouchLayout(page, width, height) {
+  await page.setViewportSize({ width, height })
+  const sizes = await page.evaluate(() => {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
+    const font = (selector) => parseFloat(getComputedStyle(document.querySelector(selector)).fontSize)
+    const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+    const groups = ['#hero', '#location', '#utilities', '#touch', '#belt', '#feed'].map(rect)
+    return {
+      collision: groups.some((a, i) => groups.slice(i + 1).some((b) => overlaps(a, b))),
+      movement: rect('#touch button').width,
+      attack: rect('#belt [data-action="strike"]').width,
+      settings: rect('#settings').width,
+      health: font('#hp'),
+    }
+  })
+  assert.ok(!sizes.collision, 'HUD overlap at ' + width + '×' + height)
+  return sizes
+}
+
+async function checkInventory(page) {
+  const layout = await page.locator('#modal').evaluate((modal) => {
+    const font = (selector) => parseFloat(getComputedStyle(modal.querySelector(selector)).fontSize)
+    const rect = (selector) => modal.querySelector(selector).getBoundingClientRect()
+    const details = modal.querySelector('.inspection')
+    const pack = modal.querySelector('.loadout')
+    const start = pack.scrollTop
+    const visible = rect('.compare').top < rect('.itemActions').top
+    details.scrollTop = details.scrollHeight
+    const independent = details.scrollTop > 0 && pack.scrollTop === start
+    const actionsFit = rect('.itemActions').bottom <= rect('.inspection').bottom + 1
+    return {
+      visible,
+      independent,
+      actionsFit,
+      overflow: [modal, pack, details]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => [el.className, el.scrollWidth, el.clientWidth]),
+      tab: font('.invNav button'),
+      text: font('.rolls span'),
+    }
+  })
+  assert.ok(layout.visible, 'Show the gear comparison above the action buttons')
+  assert.ok(layout.actionsFit, 'Keep item actions within the inspection panel')
+  assert.deepEqual(layout.overflow, [], 'Inventory panels should fit without horizontal scrolling')
+  assert.ok(layout.independent, 'Scrolling an item must keep the pack in place')
+  assert.ok(layout.tab >= 21 && layout.text >= 25, 'Unfolded menus need larger labels and descriptions')
+  return layout.text
+}
+
 async function play(url, mobile) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1120, height: 720 },
@@ -79,6 +128,52 @@ async function play(url, mobile) {
       assert.equal(protectedRun.turn, 2)
       assert.equal(protectedRun.supplies.aegis, 0)
       assert.ok(protectedRun.barrier > 0)
+
+      const auto = await checkTouchLayout(page, 796, 704)
+      assert.ok(auto.movement >= 84 && auto.attack >= 96 && auto.settings >= 52 && auto.health >= 24)
+      await press('#portrait')
+      await press('[data-action="inv:item:3"]')
+      const autoText = await checkInventory(page)
+      await press('.closeGear')
+      await press('#settings')
+      assert.ok(
+        await page
+          .locator('.sizes button')
+          .first()
+          .evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 26),
+      )
+      await press('[data-action="size-compact"]')
+      const compact = await checkTouchLayout(page, 796, 704)
+      assert.ok(compact.movement < auto.movement && compact.health < auto.health)
+      await press('[data-action="size-large"]')
+      await press('.settingsActions [data-action="close"]')
+      const large = await checkTouchLayout(page, 796, 704)
+      assert.ok(large.movement > auto.movement && large.health > auto.health)
+      await press('#portrait')
+      await press('[data-action="inv:item:3"]')
+      assert.ok((await checkInventory(page)) > autoText)
+      await page.setViewportSize({ width: 710, height: 785 })
+      await press('[data-action="inv:back"]')
+      await press('[data-action="inv:item:3"]')
+      await page.locator('.compare').waitFor()
+      for (const tab of ['supplies', 'talents', 'stats']) {
+        await press('[data-action="inv:page:' + tab + '"]')
+        assert.ok(await page.locator('.bagBody').evaluate((el) => el.scrollWidth <= el.clientWidth))
+      }
+      await press('.closeGear')
+      await checkTouchLayout(page, 710, 785)
+      await checkTouchLayout(page, 643, 583)
+      await page.reload()
+      await ready()
+      await press('#menu [data-action="settings"]')
+      assert.equal(await page.locator('[data-action="size-large"]').getAttribute('aria-pressed'), 'true')
+      await press('[data-action="size-auto"]')
+      await press('.settingsActions [data-action="close"]')
+      await press('#menu [data-action="load-0"]')
+      await press('#touch [data-action="right"]')
+      await press('#touch [data-action="left"]')
+      assert.equal((await save()).dir, protectedRun.dir)
+      assert.equal((await save()).turn, protectedRun.turn)
     } else {
       await page.keyboard.press('v')
       await page.locator('#arms').waitFor({ state: 'visible' })
@@ -94,7 +189,9 @@ async function play(url, mobile) {
     }
     assert.deepEqual(errors, [])
     console.log(
-      mobile ? 'Touch, spell and save reload passed.' : 'Offline play, camera and keyboard passed.',
+      mobile
+        ? 'Touch, unfolded layouts, interface size, spell and save reload passed.'
+        : 'Offline play, camera and keyboard passed.',
     )
   } catch (error) {
     console.error('Browser diagnostics', errors)

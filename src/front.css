@@ -123,14 +123,14 @@ body:not(.play) :is(#hud, #arms, #labels, #vignette, #flash),
 #menu {
   display: grid;
   gap: clamp(12px, 1.9vh, 21px);
-  width: min(72%, 360px);
+  width: min(82%, 22.5rem);
   justify-items: stretch;
 }
 .command {
   font:
-    clamp(19px, min(1.9vw, 3.2vh), 30px) / 1.1 Pixel,
+    clamp(1.1875rem, min(1.9vw, 3.2vh), 30px) / 1.1 Pixel,
     monospace;
-  min-height: clamp(50px, 7.2vh, 78px);
+  min-height: clamp(3.125rem, 7.2vh, 78px);
   color: #fff0c7;
   background: linear-gradient(#36204cf5, #1c102ff7 60%, #28153ff7);
   text-shadow: 0 2px #180b26;
@@ -396,13 +396,13 @@ body:not(.play) :is(#hud, #arms, #labels, #vignette, #flash),
 }
 #identity label,
 .palette span {
-  font: 17px Pixel;
+  font: 1.0625rem Pixel;
   color: #ffe29f;
   text-align: left;
 }
 #heroName {
   font:
-    25px VT,
+    1.5625rem VT,
     monospace;
   padding: 9px 13px;
   min-height: 46px;
@@ -512,7 +512,7 @@ body:not(.play) :is(#hud, #arms, #labels, #vignette, #flash),
 }
 #begin {
   width: 71%;
-  font-size: clamp(16px, 1.6vw, 22px);
+  font-size: clamp(1rem, 1.6vw, 22px);
   min-height: 48px;
 }
 .record {
@@ -574,12 +574,12 @@ body:not(.play) :is(#hud, #arms, #labels, #vignette, #flash),
   min-height: 42px;
 }
 #modal .switch {
-  min-height: 46px;
+  min-height: max(46px, 2.75rem);
 }
 @media (max-width: 720px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
   #workshop {
     grid-template-columns: 1fr;
-    width: min(94vw, 430px);
+    width: min(94vw, 27rem);
     gap: 0;
   }
   #figurine h2 {
@@ -666,13 +666,13 @@ body:not(.play) :is(#hud, #arms, #labels, #vignette, #flash),
   }
   #heroName {
     margin-top: 0;
-    font-size: 20px;
+    font-size: 1.25rem;
     padding: 4px;
     min-height: 36px;
   }
   .role {
     padding: 3px;
-    font-size: 17px;
+    font-size: 1.0625rem;
     gap: 1px;
   }
   .role img {
@@ -690,8 +690,8 @@ body:not(.play) :is(#hud, #arms, #labels, #vignette, #flash),
     font-size: 1.05rem;
   }
   #begin {
-    min-height: 40px;
-    font-size: 15px;
+    min-height: max(40px, 2.5rem);
+    font-size: 0.9375rem;
   }
   #stage button {
     left: 0;

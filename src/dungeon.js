@@ -4,8 +4,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { dirs, id, random } from './game.js'
 import { vortex } from './art.js'
-
-export const TILE = 2.8
+import { TILE } from './camera.js'
 const pi = Math.PI
 const themes = [
   [0.55, 0.21, 1],
@@ -25,7 +24,7 @@ function masonry(tex, floor) {
   return new T.ShaderMaterial({
     uniforms: {
       depth: { value: floor },
-      cutaway: { value: new T.Vector3(0, 0, 1) },
+      hero: { value: new T.Vector3(0, -1, 0) },
       stone: { value: tex.stone },
       slab: { value: tex.floor },
       lights: { value: lights },
@@ -35,10 +34,23 @@ function masonry(tex, floor) {
     },
     vertexShader: `
       attribute vec4 paint;
+      attribute vec2 anchor;
+      uniform vec3 hero;
+      varying float coverage;
       varying vec4 tint;
       varying vec3 pos,n;
       varying vec2 v;
       void main() {
+        coverage=1.;
+        if (hero.y>=0. && paint.w<.5) {
+          // Per-primitive fade for pillars, sconces and low-hanging trim.
+          // Structural walls, floors and ceilings never use this mask.
+          vec2 arm=cameraPosition.xz-hero.xz;
+          vec2 offset=anchor-hero.xz;
+          float t=clamp(dot(offset,arm)/dot(arm,arm),0.,1.);
+          float gap=length(offset-t*arm);
+          coverage=smoothstep(.65,1.12,gap);
+        }
         pos=(modelMatrix*vec4(position,1.)).xyz;
         n=mat3(modelMatrix)*normal; v=uv; tint=paint;
         gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
@@ -47,13 +59,17 @@ function masonry(tex, floor) {
       varying vec3 pos,n;
       varying vec2 v;
       varying vec4 tint;
+      varying float coverage;
       uniform sampler2D stone,slab;
       uniform vec4 lights[12];
-      uniform vec3 colors[12],theme,cutaway;
+      uniform vec3 colors[12],theme;
       uniform float time,depth;
       void main(){
+        if (coverage<1.) {
+          vec2 pixel=floor(gl_FragCoord.xy*.5);
+          if (coverage<=fract(52.982*fract(dot(pixel,vec2(.06711,.00584))))) discard;
+        }
         bool ground=tint.w>.5 && tint.w<1.5;
-        if(tint.w<.5 && dot(cutaway,vec3(pos.xz,1.))<0.)discard;
         vec3 albedo=tint.w<-.5?vec3(.43):ground?texture2D(slab,v).rgb:texture2D(stone,v).rgb;
         albedo=pow(albedo,vec3(1.19))*1.25*tint.rgb;
         vec3 lot=cameraPosition-pos;
@@ -157,10 +173,14 @@ export function buildDungeon(scene, g, tex) {
   function bake(geo, x, y, z, color, style = 0, u = 1, v = 1) {
     const uv = geo.attributes.uv
     const paint = new Float32Array(uv.count * 4)
+    const anchor = new Float32Array(uv.count * 2)
     for (let i = 0; i < uv.count; i++) {
       uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v)
       paint.set([...color, style], i * 4)
+      anchor[i * 2] = x
+      anchor[i * 2 + 1] = z
     }
+    geo.setAttribute('anchor', new T.BufferAttribute(anchor, 2))
     geo.setAttribute('paint', new T.BufferAttribute(paint, 4))
     geo.translate(x, y, z)
     // Batch by area to cull distant wings on mobile.
@@ -172,10 +192,10 @@ export function buildDungeon(scene, g, tex) {
     edge = [1.17, 1.05, 1.17],
     dark = [0.47, 0.41, 0.59],
     gold = [2.45, 1.23, 0.28]
-  function box(x, y, z, w, h, d, color = rock, solid = false, angle = 0) {
+  function box(x, y, z, w, h, d, color = rock, solid = false, angle = 0, structural = false) {
     const geo = new T.BoxGeometry(w, h, d)
     if (angle) geo.rotateY(angle)
-    bake(geo, x, y, z, color, solid ? -1 : 0, Math.max(w, d) / 3.45, h / 3.1)
+    bake(geo, x, y, z, color, structural ? 2 : solid ? -1 : 0, Math.max(w, d) / 3.45, h / 3.1)
   }
   function ring(x, y, z, r, h, color, n = 8) {
     const geo = new T.CylinderGeometry(r, r, h, n).rotateY(pi / n)
@@ -419,13 +439,13 @@ export function buildDungeon(scene, g, tex) {
     light(px - dx * 0.88, 2.66, pz - dz * 0.88, ambient, 7.1)
   }
   function pendant(x, z, tone) {
-    ring(x, 6.4, z, 0.037, 3.6, dark, 5)
+    ring(x, 7.08, z, 0.037, 1.92, dark, 5)
     for (const [y, w, h] of [
       [4.76, 0.22, 0.16],
       [4.52, 0.36, 0.08],
       [3.56, 0.23, 0.07],
     ])
-      ring(x, y, z, w, h, gold)
+      ring(x, y + 1.55, z, w, h, gold)
     const gemShape = new T.OctahedronGeometry(0.37)
     const normals = gemShape.attributes.normal
     const tones = []
@@ -436,11 +456,11 @@ export function buildDungeon(scene, g, tex) {
       tones.push(c.r, c.g, c.b)
     }
     gemShape.setAttribute('color', new T.Float32BufferAttribute(tones, 3))
-    const gem = add(new T.Mesh(gemShape, new T.MeshBasicMaterial({ vertexColors: true })), x, 4.05, z)
+    const gem = add(new T.Mesh(gemShape, new T.MeshBasicMaterial({ vertexColors: true })), x, 5.6, z)
     gem.scale.y = 1.44
     pendants.push(gem)
-    glow(x, 4.06, z, 2.6, tone, 0.51)
-    light(x, 3.8, z, ambient, 5)
+    glow(x, 5.61, z, 2.6, tone, 0.51)
+    light(x, 5.35, z, ambient, 5)
   }
   function rubble(x, z, dx, dz) {
     const n = 2 + Math.floor(decor() * 4)
@@ -470,13 +490,13 @@ export function buildDungeon(scene, g, tex) {
     const gray = 0.84 + rand() * 0.15
     if (!room && b < 0 && (a * 5 + b * 3) % 4 === 0) pendant(x, z, aura)
     bake(new T.PlaneGeometry(TILE, TILE).rotateX(-pi / 2), x, 0, z, [gray, gray, gray * 1.06], 1, 1, 1)
-    box(x, 7.95, z, TILE, 0.1, TILE, dark)
+    box(x, 7.95, z, TILE, 0.1, TILE, dark, false, 0, true)
     for (const [i, [dx, dz]] of dirs.entries()) {
       if (g.tiles[id(a + dx, b + dz)]) continue
       const px = x + dx * (TILE / 2 + 0.13),
         pz = z + dz * (TILE / 2 + 0.13)
       const ang = dx ? pi / 2 : 0
-      box(px, 4, pz, TILE + 0.01, 8, 0.26, rock, false, ang)
+      box(px, 4, pz, TILE + 0.01, 8, 0.26, rock, false, ang, true)
       for (const [y, h, w, c] of [
         [0.22, 0.44, 0.56, dark],
         [0.5, 0.1, 0.64, edge],
@@ -619,7 +639,8 @@ export function buildDungeon(scene, g, tex) {
         chain(x - px, 5.68, x + px, 5.8, z, 1.2)
         chain(x - px, 5.22, x + px, 5.64, z - 0.42, 2.3)
       } else if (room.kind === 'treasury') {
-        for (let j = 0; j < 3; j++) ring(x, 0.12 + 0.16 * j, z, 1.17 - 0.18 * j, 0.17, j === 1 ? gold : edge)
+        for (let j = 0; j < 3; j++)
+          ring(x, 0.12 + 0.16 * j, z, 1.17 - 0.18 * j, 0.17, j === 1 ? gold : edge)
         glow(x, 0.68, z, 3.3, 0xffbb48, 0.54)
       }
       continue
@@ -650,6 +671,10 @@ export function buildDungeon(scene, g, tex) {
     mark.material.opacity = 0.53
     light(x, 2, z, themes[g.floor - 1], 7)
   }
+  // Retain each fixture's own opacity, including dim glows and light shafts.
+  const fixtures = meshes
+    .filter((m) => m.material.transparent && m.position.y > 0.1)
+    .map((m) => ({ m, opacity: m.material.opacity }))
   for (const trap of g.traps || []) {
     const x = trap.x * TILE,
       z = trap.z * TILE
@@ -690,32 +715,7 @@ export function buildDungeon(scene, g, tex) {
     for (const geo of chunk) geo.dispose()
   }
   opaque.clear()
-  // Extend the near edges of a narrow passage to the camera. Otherwise a
-  // cut through a side wall reveals the exterior of the level on wide screens.
-  function extension(side) {
-    const ground = side === 0
-    const geo = new T.PlaneGeometry(ground ? TILE : 6, ground ? 6 : 8)
-    if (ground) geo.rotateX(-pi / 2)
-    else geo.rotateY((-side * pi) / 2)
-    geo.translate(side * (TILE / 2 - 0.011), ground ? -0.015 : 4, 3.45)
-    const uv = geo.attributes.uv
-    const paint = new Float32Array(uv.count * 4)
-    for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, uv.getX(i) * (ground ? 1 : 6 / 3.45), uv.getY(i) * (ground ? 6 / TILE : 8 / 3.1))
-      paint.set(ground ? [0.73, 0.68, 0.85, 1] : [0.8, 0.71, 0.99, 2], 4 * i)
-    }
-    geo.setAttribute('paint', new T.BufferAttribute(paint, 4))
-    return add(new T.Mesh(geo, stone), 0, 0, 0)
-  }
-  const apron = extension(0),
-    sides = [extension(-1), extension(1)]
-  // Slice away masonry and billboards behind the hero. This keeps the
-  // follow distance stable even at a dead end or during a turn in a bend.
-  const clip = stone.uniforms.cutaway.value
-  const fixtures = meshes.filter((m) => m.material !== stone)
-  const inFront = (p) => p.x * clip.x + p.z * clip.y + clip.z >= 0
   return {
-    inFront,
     illuminate(kind, origin) {
       if (!spellLights[kind]) return
       flare.color = spellLights[kind]
@@ -725,28 +725,10 @@ export function buildDungeon(scene, g, tex) {
     },
     pickups,
     burn,
-    update(t, cam, player, yaw) {
-      if (player) {
-        const sx = Math.sin(yaw),
-          sz = Math.cos(yaw)
-        clip.set(-sx, -sz, player.x * sx + player.z * sz + 0.66)
-        const X = Math.round(player.x / TILE),
-          Z = Math.round(player.z / TILE)
-        const [dx, dz] = dirs[((Math.round((-yaw * 2) / pi) % 4) + 4) % 4]
-        for (const [i, wall] of sides.entries()) {
-          const sign = i ? 1 : -1
-          wall.visible = !g.tiles[id(X - sign * dz, Z + sign * dx)]
-          wall.rotation.y = yaw
-          wall.position.copy(player)
-        }
-        apron.position.copy(player)
-        apron.rotation.y = yaw
-        apron.visible = !g.tiles[id(X - dx, Z - dz)]
-      } else {
-        clip.set(0, 0, 1)
-        apron.visible = sides[0].visible = sides[1].visible = false
-      }
-      for (const m of fixtures) m.visible = inFront(m.position)
+    update(t, cam, player) {
+      if (player) stone.uniforms.hero.value.copy(player)
+      else stone.uniforms.hero.value.y = -1
+      for (const { m, opacity } of fixtures) m.material.opacity = opacity
       flare.power = t === 0 ? 0 : flare.power * Math.exp(-Math.max(0, t - previous) * 6)
       previous = t
       const u = stone.uniforms
@@ -776,7 +758,7 @@ export function buildDungeon(scene, g, tex) {
       }
       for (const [i, w] of shafts.entries()) w.material.opacity = 0.32 + 0.11 * Math.sin(t * 1.42 + i)
       for (const [i, o] of pendants.entries()) {
-        o.position.y = 4.09 + 0.075 * Math.sin(t * 2.34 + i)
+        o.position.y = 5.64 + 0.075 * Math.sin(t * 2.34 + i)
         o.rotation.y = t * 1.2 + i
       }
       gate.material.uniforms.time.value = t
@@ -786,13 +768,25 @@ export function buildDungeon(scene, g, tex) {
       }
       for (const [i, { obj, intensity }] of glowing.entries())
         obj.material.opacity = intensity * (1 + 0.085 * Math.sin(t * 5 + i))
+      if (player) {
+        const dx = cam.x - player.x,
+          dz = cam.z - player.z
+        const length2 = dx * dx + dz * dz
+        for (const { m } of fixtures) {
+          const x = m.position.x - player.x,
+            z = m.position.z - player.z
+          const along = Math.min(1, Math.max(0, (x * dx + z * dz) / length2))
+          const gap2 = (x - along * dx) ** 2 + (z - along * dz) ** 2
+          m.material.opacity *= T.MathUtils.smoothstep(gap2, 0.42, 1.24)
+        }
+      }
       for (const obj of spinners) obj.rotation.z = t * 0.16
       for (const { trap, mark, warning, fire } of runes) {
-        mark.visible = warning.visible = fire.visible = inFront(mark.position) && g.traps.includes(trap)
+        mark.visible = warning.visible = fire.visible = g.traps.includes(trap)
         warning.position.y = 0.58 + 0.09 * Math.sin(t * 3)
       }
       for (const { sprite, shine, shade, item, y } of pickups) {
-        sprite.visible = shine.visible = shade.visible = inFront(sprite.position) && g.loot.includes(item)
+        sprite.visible = shine.visible = shade.visible = g.loot.includes(item)
         if (item.type !== 'chest') sprite.position.y = y + Math.sin(t * 2.8) * 0.09
       }
     },

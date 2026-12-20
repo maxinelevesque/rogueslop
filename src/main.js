@@ -22,6 +22,7 @@ const options = {
   sound: true,
   music: false,
   autoHide: true,
+  size: 'auto',
   thirdPerson: true,
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   ...storage.get('settings'),
@@ -297,7 +298,14 @@ function show(which) {
   } else if (which === 'settings') {
     title = 'Settings'
     content =
-      '<div class="sub">THE UNDERCRYPT</div>' +
+      '<fieldset class="sizes"><legend>Interface size</legend>' +
+      ['Compact', 'Auto', 'Large']
+        .map((label) => {
+          const size = label.toLowerCase()
+          return `<button data-action="size-${size}" aria-pressed="${options.size === size}">${label}</button>`
+        })
+        .join('') +
+      '</fieldset>' +
       [
         ['thirdPerson', 'Third-person camera'],
         ['sound', 'Sound effects'],
@@ -307,10 +315,12 @@ function show(which) {
       ]
         .map(([k, label]) => button('toggle-' + k, row(label, options[k] ? 'On' : 'Off'), 'switch'))
         .join('') +
+      '<div class="settingsActions">' +
       tab('help', 'How to play') +
       (screen === 'play'
         ? tab('log', 'Adventure log') + tab('leave', 'Save &amp; return to title') + tab('close', 'Resume')
-        : tab('close', 'Back'))
+        : tab('close', 'Back')) +
+      '</div>'
   } else if (which === 'log') {
     title = 'Adventure Log'
     content =
@@ -394,6 +404,7 @@ function animate(list) {
   }
 }
 function appearance() {
+  document.documentElement.dataset.size = options.size
   document.body.classList.toggle('still', !options.motion)
   document.body.classList.toggle('third', options.thirdPerson)
 }
@@ -550,6 +561,15 @@ function input(action, uid) {
   if (['map', 'bag', 'settings', 'help', 'log', 'close'].includes(action)) {
     sounds.play('click')
     show(panel === action || action === 'close' ? '' : action)
+    return
+  }
+  if (action.startsWith('size-')) {
+    options.size = action.slice(5)
+    storage.set('settings', options)
+    appearance()
+    sounds.play('click')
+    for (const choice of modal.querySelectorAll('.sizes button'))
+      choice.setAttribute('aria-pressed', String(choice.dataset.action === action))
     return
   }
   if (action === 'sound' || action.startsWith('toggle-')) {

@@ -5,7 +5,8 @@ import { roomTextures } from './rooms.js'
 import * as T from 'three'
 import { spriteURL } from './assets.js'
 import { canvasMap, fireFrames, halo, seal, standard } from './art.js'
-import { buildDungeon, TILE } from './dungeon.js'
+import { buildDungeon } from './dungeon.js'
+import { TILE, movement, followCamera } from './camera.js'
 import { clear, distance, nameOf } from './game.js'
 
 async function textures() {
@@ -93,7 +94,8 @@ export async function createView(canvas, g, settings) {
     spinTo = 0,
     swing = 0,
     spell = 0,
-    foot = 1
+    travel,
+    chase
   const pivot = vec(),
     showroom = new T.Scene()
   const showcase = new T.PerspectiveCamera(35, 1, 0.1, 18)
@@ -152,8 +154,6 @@ export async function createView(canvas, g, settings) {
     quality = 1
   let hall,
     characters = [],
-    yaw = 0,
-    bob = 0,
     knock = 0,
     time = 0,
     last = 0,
@@ -197,9 +197,9 @@ export async function createView(canvas, g, settings) {
       } else {
         pos.setXYZ(
           i,
-          Math.floor(camera.position.x / 14) * 14 + (a - 0.5) * 21 + Math.cos(t * 0.55 + i) * 0.4,
+          Math.round(pivot.x / 24 - a + 0.5) * 24 + (a - 0.5) * 24 + Math.cos(t * 0.55 + i) * 0.4,
           (c * 5 + t * 0.14) % 5.8,
-          Math.round((camera.position.z - 4) / 14) * 14 + (b - 0.5) * 24,
+          Math.round(pivot.z / 24 - b + 0.5) * 24 + (b - 0.5) * 24,
         )
         const f = 0.48 + 0.43 * Math.sin(i + t * 2.1)
         col.setXYZ(i, f, 0.42 * f, 0.82 * f)
@@ -317,12 +317,13 @@ export async function createView(canvas, g, settings) {
     scene.add(shade)
     hall = buildDungeon(scene, g, tex)
     characters = g.units.map(spawn)
-    yaw = (-g.dir * pi) / 2
+    travel = movement(g)
+    chase = followCamera(g.tiles)
     pivot.set(g.x * TILE, 0, g.z * TILE)
     camera.rotation.order = 'YXZ'
-    camera.rotation.y = yaw
+    camera.rotation.y = (-g.dir * pi) / 2
     focus = null
-    bob = knock = spell = swing = 0
+    knock = spell = swing = 0
     resize()
     startFrames()
   }
@@ -344,29 +345,24 @@ export async function createView(canvas, g, settings) {
     renderer.setPixelRatio(quality * Math.min(devicePixelRatio, staging ? 2 : 1.35, 1800 / width))
     renderer.setSize(width, height, false)
   }
-  function follow(k, t) {
-    pivot.x = lerp(pivot.x, g.x * TILE, k)
-    pivot.z = lerp(pivot.z, g.z * TILE, k)
-    camera.rotation.y = lerp(camera.rotation.y, yaw, k)
-    const y = camera.rotation.y
+  function follow(dt, t) {
+    const pose = travel.advance(dt, motion())
+    pivot.set(pose.x, 0, pose.z)
+    const y = pose.yaw
+    camera.rotation.y = y
     const third = settings.thirdPerson
     player.root.visible = shade.visible = third
-    const bounce = motion() ? Math.sin(bob * pi) : 0
+    const bounce = Math.abs(pose.stride)
     const hit = motion() ? Math.sin(knock * pi) : 0
     if (third) {
-      const tall = camera.aspect < 0.9
-      const back = tall ? 3.87 : 4.64
-      camera.position.set(
-        pivot.x + Math.sin(y) * back,
-        (tall ? 3.99 : 4.38) + 0.045 * bounce,
-        pivot.z + Math.cos(y) * back,
-      )
-      camera.rotation.x = (tall ? -0.45 : -0.383) + 0.035 * hit
+      const { back, height, pitch } = chase(pose, camera.aspect, camera.fov, dt, motion())
+      camera.position.set(pivot.x + Math.sin(y) * back, height, pivot.z + Math.cos(y) * back)
+      camera.rotation.x = -pitch + 0.018 * hit
       player.root.position.copy(pivot)
       player.root.rotation.y = y
       player.pose(
         t,
-        foot * bounce,
+        pose.stride,
         motion() ? Math.sin(swing * pi) : 0,
         motion() ? Math.sin(spell * pi) : 0,
         hit,
@@ -417,7 +413,6 @@ export async function createView(canvas, g, settings) {
       const top = m.position.clone()
       top.y += m.scale.y
       const screen = top.project(camera)
-      m.visible = s.visible = !settings.thirdPerson || hall.inFront(m.position)
       const visible =
         m.visible &&
         screen.z < 1 &&
@@ -462,12 +457,13 @@ export async function createView(canvas, g, settings) {
       quality = 0.75
       resize()
     }
-    const dt = Math.min(0.08, (ms - last) * 0.001)
+    // A frame timestamp can predate startFrames() after a long floor build.
+    // A negative delta would start every idle combat animation at once.
+    const dt = T.MathUtils.clamp((ms - last) * 0.001, 0, 0.08)
     last = ms
     time += dt
     const t = motion() ? time : 0
     const k = motion() ? 1 - Math.exp(-dt * 18) : 1
-    bob = Math.max(0, bob - dt * 3.5)
     knock = Math.max(0, knock - dt * 4.5)
     if (mode === 'create') {
       player.root.rotation.y = lerp(player.root.rotation.y, spinTo, k)
@@ -479,8 +475,8 @@ export async function createView(canvas, g, settings) {
     }
     swing = Math.max(0, swing - dt * 3.1)
     spell = Math.max(0, spell - dt * 2.3)
-    follow(k, t)
-    hall.update(t, camera.position, settings.thirdPerson ? pivot : null, camera.rotation.y)
+    follow(dt, t)
+    hall.update(t, camera.position, settings.thirdPerson ? pivot : null)
     updateCharacters(dt, t)
     dust(time)
     magic.update(dt)
@@ -529,12 +525,7 @@ export async function createView(canvas, g, settings) {
     const targets = []
     for (const fx of list) {
       const c = characters.find((o) => o.unit.uid === fx.uid)
-      if (fx.kind === 'turn')
-        yaw += Math.atan2(Math.sin((-g.dir * pi) / 2 - yaw), Math.cos((-g.dir * pi) / 2 - yaw))
-      if (fx.kind === 'step') {
-        bob = 1
-        foot *= -1
-      }
+      if (fx.kind === 'turn' || fx.kind === 'step') travel.push(g)
       if (fx.kind === 'swing') swing = 1
       if (['cast', 'frost', 'heal', 'goldstorm'].includes(fx.kind)) spell = 1
       if (fx.kind === 'descend') floor()
@@ -566,7 +557,7 @@ export async function createView(canvas, g, settings) {
     for (const { kind } of list) {
       // Prefer the restorative effect when a moonwell also sends a loot event.
       if (kind === 'loot' && list.some((f) => f.kind === 'heal')) continue
-      magic.cast(kind, origin, targets, yaw)
+      magic.cast(kind, origin, targets, (-g.dir * pi) / 2)
       hall.illuminate(kind, origin)
     }
   }
