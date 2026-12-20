@@ -1,7 +1,9 @@
 import { inventory } from './inventory.js'
 import { stats, points, newGearCount } from './equipment.js'
 import { roomAt, chambers } from './generate.js'
-import { act, choose, newGame, floors, gifts, dirs, distance } from './game.js'
+import { findName, hunger, underfoot, labels, pouchCount, pouchSize } from './survival.js'
+import { icon } from './item-art.js'
+import { act, monsters, choose, newGame, floors, gifts, dirs, distance } from './game.js'
 import { drawMap } from './map.js'
 import { createView } from './view.js'
 import { audio } from './audio.js'
@@ -132,7 +134,40 @@ function notices(reset = false) {
     revealFor(feed, 5200)
   }
 }
+function fieldNotices() {
+  const food = $('#hunger')
+  food.hidden = g.food > 35
+  food.disabled = !g.rations
+  food.textContent = hunger(g) + ' · ' + (g.rations ? 'Eat ×' + g.rations : 'No food')
+  const danger = []
+  if (g.units.some((u) => u.mark && distance(u.mark, g) === 0)) danger.push('Marked! Move')
+  if (g.poison) danger.push('Poison ' + g.poison)
+  if (g.rust) danger.push('Rust −' + g.rust + '%')
+  $('#danger').hidden = !danger.length
+  $('#danger').textContent = danger.join(' · ')
+  const take = $('#take')
+  const item = underfoot(g)
+  take.hidden = !item
+  if (!item) return
+  const full = item.label && !item.ward && pouchCount(g) >= pouchSize
+  const [, color, shade] =
+    labels[item.label] || (item.type === 'coffer' ? ['', '#ef8fff', '#6528ac'] : ['', '#ed923b', '#9d472b'])
+  take.dataset.action = full ? 'supplies' : 'take'
+  take.innerHTML =
+    icon(item.type === 'vial' ? 'ether' : item.type, { color, shade }) +
+    '<span>' +
+    (item.ward ? 'Break ward' : full ? 'Pouch full · Supplies' : 'Take ' + findName(g, item)) +
+    '<small>' +
+    (item.ward
+      ? 'Destroys scroll · 1 noisy turn'
+      : full
+        ? 'Use a find to make space'
+        : '1 turn · wakes nearby foes') +
+    '</small></span>'
+}
+
 function hud() {
+  fieldNotices()
   const s = stats(g)
   const found = newGearCount(g)
   const available = points(g)
@@ -144,7 +179,8 @@ function hud() {
   )
   $('#barrier').textContent = g.barrier ? 'Ward ' + g.barrier : ''
   $('#barrier').hidden = !g.barrier
-  $('#belt [data-action=potion] .tip').innerHTML = '<b>Potion</b>Restore ' + (16 + s.medicine) + ' HP'
+  $('#belt [data-action=potion] .tip').innerHTML =
+    '<b>Potion</b>Restore ' + (16 + s.medicine) + ' HP · Cure poison'
   for (const [key, max] of [
     ['hp', 'maxHp'],
     ['mp', 'maxMp'],
@@ -168,7 +204,7 @@ function hud() {
   $('#belt [data-action=frost]').classList.toggle('spent', g.mp < 5)
   document
     .querySelector('#belt [data-action="potion"]')
-    .classList.toggle('needed', g.hp < s.maxHp && g.potions > 0)
+    .classList.toggle('needed', (g.hp < s.maxHp || g.poison > 0) && g.potions > 0)
   $('#wealth').dataset.action = g.gold < 30 ? 'bag' : 'goldstorm'
   $('#wealth').setAttribute('aria-label', g.gold < 30 ? 'Gold and keys' : 'Cast Goldstorm for 30 gold')
   $('#keys').textContent = Number(g.key)
@@ -274,10 +310,18 @@ function show(which) {
       row('Void Bolt / Frost Nova', '2 / 3') +
       row('Goldstorm • 30 gold', 'G') +
       row('Drink potion', '4 or H') +
+      row('Take a find / eat', ', / F') +
       row('Wait • recover 3 MP', '. or R') +
       row('Inventory / map / log', 'I / M / L') +
-      '<p>On touchscreens, move and turn on the left. Attack or drink a potion on the right. Tap your portrait for inventory, Goldstorm and resting.</p><p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Walk onto loot to collect it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova stops foes for at least three turns.</p>' +
+      '<p>On touchscreens, move and turn on the left. Attack or drink a potion on the right. Tap your portrait for inventory, Goldstorm and resting.</p><p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Walk over ordinary loot. For a vial, scroll, ration or sealed coffer, step onto it and choose Take. Walk away to leave it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova stops foes for at least three turns.</p>' +
       '<p>Tap your portrait or press I. Equip matching gear for set bonuses, spend gold to forge it, or sell unlocked spares. Gear changes are free. Supplies take a turn. Each level grants a relic and a talent point.</p>' +
+      '<p class="gold">Every turn costs food. Rings add 25% and each bound item adds 50%. Eat a ration at 50 food or less. At 15 food you lose 2 melee. At zero, you lose 1 HP per turn.</p>' +
+      '<p>Look for food at the north vault, bat roost and moonwell. Taking optional loot wakes foes within six steps. Linger too long and distant foes start hunting.</p>' +
+      '<p>In Supplies, use a lens to identify a find or try it blind. Labels change each run. Archives replenish lenses. A sealed item can bind when worn. Remove curses at a moonwell, with a Release scroll or for 30 gold.</p>' +
+      Object.values(monsters)
+        .filter((m) => m.trait)
+        .map((m) => '<p><b class="ice">' + m.name + '</b> · ' + m.trait + '</p>')
+        .join('') +
       '<p>Elite treasure guards drop rare gear. Ironclad resists melee, Hexproof resists spells and Hollow drains mana on hit.</p>' +
       '<p>Orange diamonds mark blood runes. They shatter on contact, costing you 4 HP or an enemy 12 HP. Lure pursuing monsters across them.</p>' +
       tab('close', 'Back')
@@ -290,8 +334,11 @@ function show(which) {
       g.floor +
       ' · ' +
       here +
+      ' · ' +
+      Math.round((100 * Object.keys(g.seen).length) / Object.keys(g.tiles).length) +
+      '% charted' +
       '</div>' +
-      '<canvas id="atlas" width="650" height="494"></canvas><div class="legend"><span class="ice">You</span><span class="hurt">Enemy</span><span class="gold">Treasure</span><span class="violet">Portal</span><span class="trap">Rune</span></div><p>' +
+      '<canvas id="atlas" width="650" height="494"></canvas><div class="legend"><span class="ice">You</span><span class="hurt">Enemy</span><span class="gold">Treasure</span><span style="color:#9fff69">Food</span><span style="color:#efa7ff">Find</span><span class="violet">Portal</span><span class="trap">Rune</span></div><p>' +
       objective() +
       '</p>' +
       tab('close', 'Close map')
@@ -344,7 +391,9 @@ function show(which) {
     content =
       picture(which === 'won' ? 'knight' : 'bones') +
       '<p>' +
-      (which === 'won' ? 'You broke the curse of the Undercrypt.' : 'The crypt claims another soul.') +
+      (which === 'won'
+        ? 'You broke the curse of the Undercrypt.'
+        : escapeHTML(g.messages.at(-1)?.text || 'The crypt claims another soul.')) +
       '</p>' +
       row('Floor', g.floor) +
       row('Turns', g.turn) +
@@ -558,6 +607,10 @@ function input(action, uid) {
     }
     return
   }
+  if (action === 'supplies') {
+    show('bag')
+    return bag.handle('inv:page:supplies')
+  }
   if (['map', 'bag', 'settings', 'help', 'log', 'close'].includes(action)) {
     sounds.play('click')
     show(panel === action || action === 'close' ? '' : action)
@@ -613,6 +666,8 @@ const keys = {
   4: 'potion',
   h: 'potion',
   g: 'goldstorm',
+  f: 'eat',
+  ',': 'take',
   '.': 'wait',
   r: 'wait',
   i: 'bag',

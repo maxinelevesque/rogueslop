@@ -16,6 +16,19 @@ import {
   talents,
   worn,
 } from './equipment.js'
+import {
+  foodRate,
+  bound,
+  capacity,
+  effects,
+  hunger,
+  identify,
+  labels,
+  meal,
+  pouchCount,
+  pouchSize,
+} from './survival.js'
+import { vials } from './generate.js'
 import { gifts, log, supplies } from './game.js'
 import { icon } from './item-art.js'
 import { spriteURL } from './assets.js'
@@ -44,6 +57,68 @@ const lock = (locked) =>
   '"/></svg>'
 const compact = () => matchMedia('(max-width: 730px)').matches
 
+function risk(g, item, current) {
+  const parts = []
+  if (item.slot === 'ring') parts.push('Worn rings use 25% more food.')
+  if (bound(current) && current !== item) parts.push('Lift the curse on your worn item before swapping.')
+  if (item.seal === 'unknown') {
+    parts.push('Unidentified · 1 in 3 chance of binding. A curse locks this slot and uses 50% more food.')
+    parts.push(btn('appraise', 'Identify · 1 lens (' + g.lenses + ' left)', '', !g.lenses))
+  } else if (bound(item)) {
+    parts.push(
+      (current === item ? 'Bound' : 'Cursed') +
+        ' · Locks the slot and uses 50% more food. A moonwell or Release scroll lifts the curse.',
+    )
+    parts.push(btn('cleanse', 'Lift curse · 30g', '', g.gold < 30))
+  } else if (item.seal === 'safe') parts.push('Identified · Safe to wear.')
+  return parts.length ? '<div class="risk">' + parts.join(' ') + '</div>' : ''
+}
+
+function journal(g) {
+  const entries = Object.entries(g.journal).filter(([, e]) => e.count || e.known)
+  const held = [],
+    learned = []
+  for (const [label, entry] of entries) {
+    const [title, color, shade] = labels[label]
+    const vial = vials.includes(label)
+    const [name, text] = entry.known
+      ? effects[entry.effect]
+      : ['Unknown', 'Spend a lens or risk the effect.']
+    const actions = []
+    if (entry.count) {
+      actions.push(btn('use:try-' + label, vial ? 'Drink' : 'Read', 'primaryGear'))
+      if (!entry.known) actions.push(btn('identify:' + label, 'Identify', '', !g.lenses))
+      actions.push(
+        btn('use:drop-' + label, entry.known && entry.effect === 'slumber' ? 'Lay ward' : 'Drop'),
+      )
+    }
+    const list = entry.count ? held : learned
+    list.push(`<article class="stock mystery">${icon(vial ? 'ether' : 'folio', { color, shade })}
+        <div><b>${title} <em>×${entry.count}</em></b>
+        <span><strong>${name}</strong> · ${text}</span></div>
+        ${actions.length ? '<div class="quickActions">' + actions.join('') + '</div>' : ''}</article>`)
+  }
+  return `<div class="sectionHead">Discoveries <span>Pouch ${pouchCount(g)}/${pouchSize} · Lenses ${g.lenses}</span></div>
+    <div class="trainingHint">A lens identifies a find without spending a turn. Archives hold more. Using or dropping a find takes a turn.</div>
+    ${held.join('') || '<div class="keyState">Step on a vial or scroll and choose Take.</div>'}
+    ${learned.length ? '<details class="known"><summary>Past discoveries · ' + learned.length + '</summary>' + learned.join('') + '</details>' : ''}`
+}
+
+function provisions(g) {
+  const conditions = []
+  if (g.food <= 15) conditions.push('−2 melee')
+  if (!g.food) conditions.push('Starving · −1 HP per turn')
+  if (g.poison) conditions.push('Poison · ' + g.poison + ' turns')
+  if (g.rust) conditions.push('Rust · −' + g.rust + '% armor')
+  const rate = foodRate(g)
+  return `<div class="sectionHead">Food · ${hunger(g)} <span>${g.food} / ${capacity} · ${rate}% use</span></div>
+    <div class="foodTrack"><div style="width:${(100 * g.food) / capacity}%"></div></div>
+    ${conditions.length ? '<div class="hurt">' + conditions.join(' · ') + '</div>' : ''}
+    <div class="stock">${icon('ration', { color: '#ed923b', shade: '#9d472b' })}<div>
+      <b>Ration <em>×${g.rations}</em></b><span>+${meal} food. Eat at ${capacity - meal} or less.</span></div>
+      ${btn('use:eat', 'Eat', 'primaryGear', !g.rations || g.food > capacity - meal)}</div>`
+}
+
 function itemDetails(g, item, s, selling) {
   if (!item)
     return (
@@ -54,6 +129,10 @@ function itemDetails(g, item, s, selling) {
   const { name, stats: bonuses, family, key } = describe(item)
   const current = worn(g, item.slot)
   const equipped = item === current
+  let equipLabel = equipped ? 'Unequip' : current ? 'Swap' : 'Equip'
+  if (bound(current)) equipLabel = 'Bound'
+  else if (item.seal === 'unknown') equipLabel = 'Risk it'
+  else if (bound(item)) equipLabel = 'Bind'
   const next = stats(g, swap(g, item))
   const changes = Object.keys(attributes)
     .filter((k) => s[k] !== next[k])
@@ -83,6 +162,7 @@ function itemDetails(g, item, s, selling) {
       <div>${changes.join(' ') || 'No change'}</div>
       ${lower ? '<div class="hurt">Current HP or MP will drop to fit.</div>' : ''}
     </div>
+    ${risk(g, item, current)}
     <div class="flavor">${family.lore}</div>
     <div class="rolls">${Object.entries(bonuses)
       .map(([k, n]) => `<div><b>${amount(k, n)} ${attributes[k]}</b> <span>${explanation[k]}</span></div>`)
@@ -97,7 +177,7 @@ function itemDetails(g, item, s, selling) {
         ? `<div class="confirm">Sell ${name} for ${price(item)} gold? This is permanent.</div>` +
           btn('cancel', 'Keep') +
           btn('sell', 'Confirm sale', 'sell')
-        : btn('equip', equipped ? 'Unequip' : current ? 'Swap' : 'Equip', 'primaryGear') +
+        : btn('equip', equipLabel, 'primaryGear', bound(current)) +
           btn(
             'forge',
             due
@@ -121,10 +201,10 @@ function consumables(g, s) {
     [
       'potion',
       'Blood Potion',
-      'Restore ' + (16 + s.medicine) + ' HP.',
+      'Restore ' + (16 + s.medicine) + ' HP and cure poison.',
       g.potions,
       art('potion'),
-      g.hp === s.maxHp,
+      g.hp === s.maxHp && !g.poison,
     ],
     ...Object.entries(supplies).map(([key, [name, description]]) => [
       key,
@@ -135,7 +215,7 @@ function consumables(g, s) {
       key === 'ether' ? g.mp === s.maxMp : key === 'aegis' && g.barrier > 0,
     ]),
   ]
-  return `<div class="satchel"><div class="sectionHead">Supplies <span>Using an item costs one turn</span></div>
+  return `<div class="satchel">${provisions(g)}${journal(g)}<div class="sectionHead">Supplies <span>Using an item costs one turn</span></div>
     ${rows
       .map(
         ([key, name, desc, n, img, blocked]) =>
@@ -205,7 +285,7 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
     const name = describe(item).name
     return `<button class="socket" ${tint(item)} data-action="inv:item:${item.id}" aria-pressed="${item.id === selected}" aria-label="${slots[slot]} · ${name}" title="${name}">
       ${icon(slot, houses[item.house])}${item.pinned ? lock(true) : ''}${item.rank ? '<em>+' + item.rank + '</em>' : ''}
-      ${fresh.has(item.id) ? '<i></i>' : ''}</button>`
+      ${fresh.has(item.id) ? '<i></i>' : ''}${item.seal === 'unknown' || bound(item) ? '<b class="seal">' + (bound(item) ? '!' : '?') + '</b>' : ''}</button>`
   }
   function gearScreen(s) {
     const bag = pack()
@@ -259,7 +339,7 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
     modal.innerHTML = `<header class="invHeader"><div><h2>${heroName}</h2><small>Lv ${level} · ${g.hero.role}</small></div>
       <div class="purse">${art('coin')}${g.gold}</div>
       <button data-action="close" aria-label="Close inventory" class="closeGear">×</button></header>
-      <div class="vitals"><span>${g.hp}/${s.maxHp} HP</span><span>${g.mp}/${s.maxMp} MP</span><span>${g.xp}/${g.next} XP</span>${g.barrier ? '<span>Ward ' + g.barrier + '</span>' : ''}</div>
+      <div class="vitals"><span>${g.hp}/${s.maxHp} HP</span><span>${g.mp}/${s.maxMp} MP</span><span>${g.xp}/${g.next} XP</span><span>${g.food} food</span>${g.barrier ? '<span>Ward ' + g.barrier + '</span>' : ''}</div>
       <nav class="invNav" aria-label="Inventory">${Object.entries(pages)
         .map(
           ([id, label]) =>
@@ -307,7 +387,13 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
       fresh.delete(selected)
       detail = true
       focus = compact() ? 'back' : 'item:' + selected
-    } else if (['sell', 'equip', 'forge', 'pin', 'learn'].includes(cmd)) {
+    } else if (cmd === 'identify') {
+      notice = identify(g, id)
+      if (!notice) return
+      log(g, notice, 'ice')
+      save()
+      focus = 'use:try-' + id
+    } else if (['sell', 'equip', 'forge', 'pin', 'learn', 'appraise', 'cleanse'].includes(cmd)) {
       if (cmd === 'sell' && !selling) return
       const message = manage(g, cmd, cmd === 'learn' ? id : selected)
       if (!message) return
@@ -325,7 +411,12 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
     selling = cmd === 'offer'
     if (selling) focus = 'cancel'
     sounds.play(cmd === 'forge' || cmd === 'learn' ? 'level' : 'click')
-    draw(focus, ['pin', 'forge', 'learn', 'offer', 'cancel', 'filter'].includes(cmd))
+    draw(
+      focus,
+      ['pin', 'forge', 'learn', 'offer', 'cancel', 'filter', 'identify', 'appraise', 'cleanse'].includes(
+        cmd,
+      ),
+    )
   }
   if (fresh.size) {
     for (const i of g.gear) delete i.fresh

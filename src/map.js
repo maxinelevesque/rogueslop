@@ -26,7 +26,6 @@ export function drawMap(canvas, g, full = false) {
     ctx.fillRect(Math.round(x + a * scale - r / 2), Math.round(y + b * scale - r / 2), r, r)
   }
   ctx.clearRect(0, 0, w, h)
-  if (full) for (const [a, b] of cells) rect(a, b, scale - 1, '#2c223e')
   const visible = cells.filter(([a, b]) => g.seen[id(a, b)])
   for (const [a, b] of visible) rect(a, b, scale + 4, '#876d9d')
   for (const [a, b] of visible) {
@@ -43,7 +42,7 @@ export function drawMap(canvas, g, full = false) {
     ctx.restore()
   }
   for (const p of g.loot) {
-    if (!g.seen[id(p.x, p.z)] && !(full && p.type === 'key')) continue
+    if (!g.seen[id(p.x, p.z)]) continue
     if (p.type === 'key') {
       // A distinct key silhouette separates the objective from treasure.
       ctx.save()
@@ -58,11 +57,19 @@ export function drawMap(canvas, g, full = false) {
       ctx.fillRect(-2, -6, 4, 4)
       ctx.restore()
     } else {
-      rect(p.x, p.z, scale * 0.55, ['spring', 'potion'].includes(p.type) ? '#84f4da' : '#ffce56')
+      const color =
+        p.type === 'ration'
+          ? '#9fff69'
+          : p.label
+            ? '#efa7ff'
+            : ['spring', 'potion'].includes(p.type)
+              ? '#84f4da'
+              : '#ffce56'
+      rect(p.x, p.z, scale * 0.55, color)
     }
   }
   for (const u of g.units)
-    if ((g.seen[id(u.x, u.z)] && clear(g, g, u)) || (full && u.boss))
+    if (g.seen[id(u.x, u.z)] && clear(g, g, u))
       rect(u.x, u.z, Math.round(scale * (u.boss ? 0.75 : 0.44)), '#ff4d60')
   if (!g.boss) {
     rect(g.gate.x, g.gate.z, scale * 0.72, g.key ? '#6cfff1' : '#db76ff')

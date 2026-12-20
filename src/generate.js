@@ -8,6 +8,9 @@ export function random(seed) {
   }
 }
 
+export const vials = ['amber', 'jade', 'lilac', 'azure']
+export const scrolls = ['ash', 'rose', 'sun', 'mint']
+
 export const chambers = {
   entry: { name: 'Portal Hall' },
   vault: { name: 'North Vault' },
@@ -38,6 +41,10 @@ export function generate(seed, floor, boss, monsters) {
     units = [],
     loot = [],
     traps = []
+  // Isolate population rolls from map carving. Extra supplies and guard types
+  // must never change the shape of an existing seed.
+  const stock = random(Math.imul(seed, 0x27d4eb2d) ^ Math.imul(floor, 0x7feb352d))
+  const pick = (pool) => pool[Math.floor(stock() * pool.length)]
   const routes = new Set()
   const carve = (x, z) => {
     tiles[id(x, z)] = true
@@ -134,6 +141,8 @@ export function generate(seed, floor, boss, monsters) {
   foe(floor > 2 ? 'slime' : 'bat', -flank, -3)
   foe(floor === 5 ? 'eye' : 'skeleton', flank, -3)
   loot.push({ type: 'chest', x: -flank, z: -2 })
+  // A first, optional experiment in sight of the entrance.
+  loot.push({ type: 'vial', label: pick(vials), x: flank, z: -2 })
   foe(boss ? 'eye' : 'skeleton', vault.x, vault.z + 1, boss)
   if (floor > 1) foe('eye', vault.x - 1, vault.z)
   if (!boss) loot.push({ type: 'key', x: vault.x, z: vault.z })
@@ -151,7 +160,14 @@ export function generate(seed, floor, boss, monsters) {
     for (let i = 0; i < guards; i++) {
       const index = cells.findIndex((p) => Math.hypot(p.x, p.z) > 6)
       const [{ x, z }] = cells.splice(index, 1)
-      foe(enemies[i], x, z)
+      let type = enemies[i]
+      if (!i && r.kind === 'roost') type = 'thief'
+      if (!i && r.kind === 'cavern') type = 'adder'
+      if (!i && floor >= 2 && r.kind === 'forge') type = 'beetle'
+      if (!i && floor >= 3 && r.kind === 'library') type = 'seer'
+      if (i && floor >= 3 && r.kind !== 'roost') type = pick(['adder', 'beetle', 'bat', 'eye'])
+      if (i && floor >= 4 && r.kind === 'treasury') type = 'seer'
+      foe(type, x, z)
       if (r.kind === 'treasury' && !i) {
         // Leave the layout's random stream untouched when promoting a guard.
         const guard = units.at(-1)
@@ -169,6 +185,14 @@ export function generate(seed, floor, boss, monsters) {
     if (r.kind === 'treasury') {
       const extra = cells.find((p) => !traps.includes(p))
       if (extra) loot.push({ ...extra, type: 'coin' })
+    }
+    const spot = cells.find((p) => !traps.includes(p) && !loot.some((o) => o.x === p.x && o.z === p.z))
+    if (spot) {
+      if (r.kind === 'treasury') loot.push({ ...spot, type: 'coffer' })
+      else if (r.kind === 'spring' || r.kind === 'roost') loot.push({ ...spot, type: 'ration' })
+      else if (r.kind === 'library' || r.kind === 'crypt')
+        loot.push({ ...spot, type: 'folio', label: pick(scrolls) })
+      else loot.push({ ...spot, type: 'vial', label: pick(vials) })
     }
   }
   return { tiles, rooms, units, loot, traps }

@@ -1014,3 +1014,66 @@
     }
   }
 }
+
+.vitals {
+  flex-wrap: wrap;
+  gap: 2px min(3vw, 18px);
+}
+.foodTrack {
+  background: #140c22;
+  border: 1px solid #705570;
+  padding: 2px;
+  margin: 0 0 8px;
+}
+.foodTrack div {
+  height: 0.48rem;
+  background: linear-gradient(#ffea9a 30%, #f19c40 30%);
+}
+.known summary {
+  color: var(--lilac);
+  cursor: pointer;
+  padding: 12px 4px;
+  min-height: 44px;
+}
+.mystery {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.mystery .quickActions {
+  grid-column: 1/-1;
+  grid-template-columns: repeat(auto-fit, minmax(min(28%, 7rem), 1fr));
+}
+.inventory .mystery button {
+  margin: 0;
+  min-width: 0;
+}
+.mystery strong {
+  font-weight: normal;
+  color: #ffce76;
+}
+.risk {
+  border-left: 3px solid #da834d;
+  color: #ffd09f;
+  background: #3c1f31;
+  padding: 7px 10px;
+  font-size: var(--copy, 1.2rem);
+  line-height: 1.08;
+}
+.risk button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  background: #542840;
+  border: 1px solid #d58a79;
+  margin-top: 7px;
+}
+.seal {
+  position: absolute;
+  left: 1px;
+  bottom: 0;
+  color: #ff9f88;
+  text-shadow: var(--shadow);
+  font:
+    1.35rem/1 Pixel,
+    monospace;
+}
