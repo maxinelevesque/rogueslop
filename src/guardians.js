@@ -66,7 +66,7 @@ export function guardianTurn(g, u, fx, log, canSee) {
   if (enraged(u) && !u.risen) {
     u.risen = true
     u.cooldown = 0
-    log(g, u.title + ' enters phase II!', 'hurt')
+    log(g, (u.title || 'The Last Iris') + ' enters phase II!', 'hurt')
     fx.push({ kind: 'phase', x: u.x, z: u.z })
   }
   if (u.cooldown > 0) {

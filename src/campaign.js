@@ -16,12 +16,21 @@ import { decorate } from './regions.js'
 import { generate } from './generate.js'
 import { stats, award, lootDice, describe } from './equipment.js'
 
+const floorSeed = (g) => regionSeed(g) ^ Math.imul(g.floor, 0x239b961b)
+
+// Old landings retain their exact layout, monsters and rewards. Add seals only
+// after unpacking the floor, and never re-roll one that has already been used.
+export function ensureLandmarks(g) {
+  if (g.road && g.rooms?.length >= 3 && !g.rooms.some((r) => r.landmark))
+    decorate(g, g.road.site, floorSeed(g))
+}
+
 // The five encounter tiers are independent of the lift's floor numbers.
 // Distinct seeds prevent the later tiers from repeating the same layout.
 export function dungeonFloor(g, monsters) {
   const r = region(g),
     last = g.floor === r.depth
-  const seed = regionSeed(g) ^ Math.imul(g.floor, 0x239b961b)
+  const seed = floorSeed(g)
   const floor = generate(seed, rank(g), last, monsters, g.road.site)
   const extra =
     g.road.site * 7 +

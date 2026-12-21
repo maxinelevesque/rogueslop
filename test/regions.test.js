@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { newCampaign, act, monsters, townAction } from '../src/game.js'
+import { newCampaign, continueCampaign, act, monsters, townAction } from '../src/game.js'
 import { dungeonFloor } from '../src/campaign.js'
 import { roads, storeFloor, restoreFloor } from '../src/roads.js'
 import { landmarks, active, destination } from '../src/regions.js'
@@ -39,6 +39,32 @@ test('regional landmarks occupy distinct, reachable tiles away from treasure and
         assert.ok(![...g.units, ...g.traps, ...g.loot, ...p.danger].some((q) => p.x === q.x && p.z === q.z))
       }
     }
+})
+test('legacy floors gain seals once without moving the player or regenerating rewards', () => {
+  const g = newCampaign(163)
+  townAction(g, 'enter', 1)
+  const old = landmarks(g)[0]
+  for (const r of g.rooms) delete r.landmark
+  g.x = old.x
+  g.z = old.z
+  g.loot = []
+  g.units = []
+  const saved = JSON.parse(JSON.stringify(g))
+  const h = continueCampaign(saved)
+  assert.deepEqual(h.tiles, g.tiles)
+  assert.deepEqual(h.loot, [])
+  assert.deepEqual([h.x, h.z], [old.x, old.z])
+  assert.equal(landmarks(h).length, 4)
+  for (const p of landmarks(h)) assert.ok(![p, ...p.danger].some((q) => q.x === h.x && q.z === h.z))
+  const seal = landmarks(h)[0]
+  h.x = seal.x
+  h.z = seal.z
+  act(h, 'invoke')
+  const again = continueCampaign(JSON.parse(JSON.stringify(h)))
+  assert.equal(again.shards, 1)
+  assert.deepEqual(landmarks(again), landmarks(h))
+  act(again, 'invoke')
+  assert.equal(again.shards, 1)
 })
 test('seals are finite and survive a lift, save and floor restoration', () => {
   for (let i = 0; i < 5; i++) {

@@ -13,6 +13,7 @@ import {
 } from './roads.js'
 import {
   dungeonFloor,
+  ensureLandmarks,
   changeTown,
   startVisit,
   callLift,
@@ -148,6 +149,7 @@ export function newGame(seed = Math.floor(Math.random() * 4294967296), identity,
 export const newCampaign = (seed, identity, grave) => newGame(seed, identity, grave, true)
 export function continueCampaign(g) {
   joinRoad(g, monsters)
+  ensureLandmarks(g)
   return g
 }
 export function townAction(g, action, n) {
@@ -209,6 +211,7 @@ export function visible(g, u) {
   return distance(g, u) <= visionRange(g) && !obscured(g, u) && clear(g, g, u)
 }
 function reveal(g) {
+  ensureLandmarks(g)
   const radius = visionRange(g)
   for (const u of g.units) if (distance(g, u) <= 6 && visible(g, u)) g.encounters[u.type] = true
   for (let x = g.x - 5; x <= g.x + 5; x++)

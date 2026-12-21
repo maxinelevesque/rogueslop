@@ -71,15 +71,17 @@ export const active = (g, p, turn = g.floorTurns) =>
   !p.used && (p.site === 1 ? (turn + p.beat) % 3 === 0 : p.site === 2 ? (turn + p.beat) % 6 < 3 : true)
 
 // Attach the moving parts to rooms so lifts, travel and the return trip keep
-// the exact state, including the phase of a tide. Older rooms need no migration.
+// the exact state, including the phase of a tide.
 export function decorate(floor, site, seed) {
   const dice = random(seed ^ 0x114faa)
   const free = (p) =>
-    floor.tiles[id(p.x, p.z)] && ![...floor.loot, ...floor.traps, ...floor.units].some((q) => same(p, q))
+    floor.tiles[id(p.x, p.z)] &&
+    !same(p, floor) &&
+    ![...floor.loot, ...(floor.traps || []), ...floor.units].some((q) => same(p, q))
   const choices = [floor.rooms[1], floor.rooms[2]]
   for (const sign of [-1, 1]) {
     const wing = floor.rooms.slice(3).filter((r) => Math.sign(r.x) === sign)
-    choices.push(wing[Math.floor(dice() * wing.length)])
+    if (wing.length) choices.push(wing[Math.floor(dice() * wing.length)])
   }
   for (const r of choices) {
     const cells = []
@@ -133,7 +135,7 @@ export function invoke(g, fx, log, hurt) {
       }
       if (near(p, u) > 5) continue
       if (site === 1) hurt(g, u, 12, fx)
-      if (site === 2 || u.boss) u.frozen = Math.max(u.frozen, 2)
+      if (site === 2 || u.boss) u.frozen = Math.max(u.frozen || 0, 2)
     }
     fx.push({ kind: ['aegis', 'bomb', 'frost', 'cast'][site] })
     log(g, domains[site].boon, 'ice')
