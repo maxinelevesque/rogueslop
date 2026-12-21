@@ -138,6 +138,7 @@ export function changeTown(g, n, makeFloor) {
 export function registerFloor(g) {
   if (g.road.towns[0].choice === 'self') g.barrier = Math.max(g.barrier, 5)
   const s = townState(g)
+  if (g.hero.role === 'Ranger' && g.floor > 1 && g.floor > s.deep) g.arrows += 2
   s.deep = Math.max(s.deep, g.floor)
   progress(g, 'depth', s.deep)
 }

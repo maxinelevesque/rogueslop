@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { newCampaign, act, townAction } from '../src/game.js'
+import { registerFloor } from '../src/campaign.js'
+import { arrowDamage } from '../src/projectiles.js'
 import { stats, manage } from '../src/equipment.js'
 import { trueSight, foodRate } from '../src/survival.js'
 import { craft, specialise, recipes, artifacts } from '../src/workshop.js'
@@ -19,6 +21,19 @@ test('Ranger starts supplied and hits harder with arrows, Oracle sees through di
   const oracle = newCampaign(87, { role: 'Oracle' })
   assert.ok(trueSight(oracle))
   assert.equal(stats(oracle).siphon, 1)
+})
+test('Ranger fletches only on new descents and bow damage scales with experience', () => {
+  const g = newCampaign(87, { role: 'Ranger' })
+  const opening = arrowDamage(g)
+  g.level = 7
+  assert.equal(arrowDamage(g), opening + 4)
+  g.floor = 2
+  registerFloor(g)
+  assert.equal(g.arrows, 18)
+  registerFloor(g)
+  g.floor = 1
+  registerFloor(g)
+  assert.equal(g.arrows, 18)
 })
 test('a talent branch requires mastery and cannot be taken twice', () => {
   const g = newCampaign(64)

@@ -4,6 +4,11 @@ import { describe, lootDice, stats } from './equipment.js'
 import { relocate } from './expedition.js'
 import { wearing } from './survival.js'
 
+export const arrowDamage = (g) =>
+  6 +
+  Math.floor(stats(g).power / 2) +
+  (g.hero.role === 'Ranger' ? 4 + Math.floor(((g.level - 1) * 2) / 3) : 0)
+
 // Called after the UI or keyboard picks a direction. A failed aim costs
 // neither a turn nor ammunition and never leaks an unidentified effect.
 export function fire(g, action, fx, { targets, hurt, log, clear, distance }, uid) {
@@ -26,7 +31,7 @@ export function fire(g, action, fx, { targets, hurt, log, clear, distance }, uid
     const landing = { x: u.x, z: u.z }
     if (mode === 'shoot') {
       g.arrows--
-      hurt(g, u, 6 + Math.floor(stats(g).power / 2) + (g.hero.role === 'Ranger' ? 4 : 0), fx)
+      hurt(g, u, arrowDamage(g), fx)
       log(g, 'Arrow loosed. ' + g.arrows + ' left.', 'gold')
     } else {
       g.gear.splice(g.gear.indexOf(weapon), 1)
