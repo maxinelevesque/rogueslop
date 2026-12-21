@@ -158,8 +158,7 @@ export const openRoad = (g, n) =>
 export const campaignDepth = (g) => (g.road ? region(g).depth : 5)
 export const regionSeed = (g) => (g.road ? g.seed ^ Math.imul(g.road.site, 0x68e31da4) : g.seed)
 export const rank = (g) => (g.road ? Math.min(5, g.floor + g.road.site) : g.floor)
-export const theme = (g) =>
-  g.road ? 1 + ((region(g).theme - 1 + (g.floor % 4 === 0 ? 1 : 0)) % 5) : g.floor
+export const theme = (g) => (g.road ? region(g).theme : g.floor)
 export const place = (g) =>
   g.road
     ? g.inTown

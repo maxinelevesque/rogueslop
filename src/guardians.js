@@ -55,7 +55,7 @@ export function guardianTurn(g, u, fx, log, canSee) {
   if (u.mark) {
     const mark = u.mark
     if (site === 0 && g.units.filter((v) => v.conjured).length < 3) summon(g, mark, 'skeleton', fx)
-    if (site === 1 && mark.second) u.hp = Math.min(u.max, u.hp + 3)
+    if (site === 1 && mark.second) u.hp = Math.min(Math.floor(u.max / 2), u.hp + 3)
     if (site === 2 && (mark.second || (g.x === mark.x && g.z === mark.z)))
       g.chill = Math.max(g.chill || 0, 4)
     if (site === 3 && !g.units.some((v) => v.echo)) summon(g, mark, 'skeleton', fx, true)

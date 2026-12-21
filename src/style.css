@@ -609,7 +609,12 @@ nav {
   translate: -50%;
 }
 .target.boss span {
-  display: none;
+  display: block;
+  text-align: center;
+  color: #ffe6a6;
+  font-size: clamp(15px, 1.1rem, 24px);
+  line-height: 1.15;
+  margin-bottom: 4px;
 }
 .target.boss i {
   width: clamp(120px, 16vw, 300px);

@@ -119,6 +119,15 @@ function masonry(tex, floor) {
             float cracks=1.-smoothstep(.065,.135,texture2D(slab,v).r);
             float ember=.5+.5*sin(time+pos.x+sin(pos.z*2.));
             color+=vec3(.75,.093,.006)*cracks*ember;
+          } else if(depth==4.) {
+            vec2 p=abs(fract((pos.xz+pos.zx*vec2(1.,-1.))*.16)-.5);
+            float bevel=1.-smoothstep(.003,.014,min(p.x,p.y));
+            color+=vec3(.41,.058,.18)*bevel*(.65+.32*sin(time+pos.x));
+            color+=vec3(.14,.047,.17)*pow(max(0.,dot(norm,dir)),4.);
+          } else if(depth==5.) {
+            vec2 p=pos.xz*2.7;
+            float stars=step(.937,fract(sin(dot(floor(p),vec2(37.7,65.9)))*4242.5));
+            color+=vec3(.64,.45,1.)*stars*(1.-smoothstep(.0,.105,length(fract(p)-.5)))*(.7+.29*sin(time*2.+pos.x));
           }
         }
         if(!ground && tint.w<-.5) {
@@ -383,10 +392,45 @@ export function buildDungeon(scene, g, tex) {
     }
   }
   function wallDetail(kind, x, z, dx, dz, angle, i) {
-    if (!kind) return false
     // Wall fixtures sit on the far edge of a walkable square, clear of the camera.
     const cx = x + dx * 1.31,
       cz = z + dz * 1.31
+    // Silhouettes along the passage make the road recognizable even
+    // before reaching a landmark. Keep all trim inside the wall margin.
+    if (g.road && (!kind || kind === 'vault') && i % 4 === 1) {
+      if (depth === 1) kind = 'crypt'
+      if (depth === 2) kind = 'forge'
+      if (depth === 3) {
+        for (const side of [-1, 0, 1]) {
+          const sx = cx + dz * side * 0.62,
+            sz = cz + dx * side * 0.62
+          const length = 2.9 - Math.abs(side) * 0.78
+          ring(sx, 4.91 - length / 2, sz, 0.21, length, [0.68, 1.45, 2.63], 6)
+          ring(sx, 4.94 - length, sz, 0.245, 0.16, gold, 6)
+        }
+        glow(cx - dx * 0.4, 2.43, cz - dz * 0.4, 2.55, 0x4acaff, 0.61)
+        return true
+      }
+      if (depth === 4) {
+        panel(tex.glass, cx, 2.47, cz, 1.97, 3.52, 0xff88bb, angle)
+        for (const s of [-1, 1]) {
+          box(cx + dz * s * 1.03, 2.47, cz + dx * s * 1.03, 0.12, 3.62, 0.21, gold, true, angle)
+          box(cx, 2.47 + s * 1.79, cz, 2.2, 0.13, 0.21, gold, true, angle)
+        }
+        panel(tex.seal, cx - dx * 0.09, 2.44, cz - dz * 0.09, 1.9, 1.9, 0xff4477, angle)
+        return true
+      }
+      if (depth === 5) {
+        const voidStar = panel(tex.seal, cx, 2.89, cz, 2.38, 2.38, 0xec97ff, angle)
+        voidStar.rotation.order = 'YXZ'
+        spinners.push(voidStar)
+        panel(tex.rune, cx - dx * 0.1, 2.89, cz - dz * 0.1, 1.5, 1.5, 0xc1a4ff, angle)
+        glow(cx - dx * 0.22, 2.89, cz - dz * 0.22, 2.44, 0x9f47ff, 0.42)
+        return true
+      }
+      i = 0
+    }
+    if (!kind) return false
     if (kind === 'library' && i % 3 !== 0) {
       panel(tex.bookshelf, cx, 2.54, cz, 2.65, 3.96, 0xffebff, angle)
       box(cx, 4.57, cz, 2.76, 0.19, 0.5, gold, true, angle)

@@ -176,6 +176,7 @@ export function purchase(g, key) {
     g.hp = hero.maxHp
     g.mp = hero.maxMp
     g.food = 120
+    g.skySteps = (g.skySteps || 0) + 80
     g.poison = g.chill = 0
   } else if (key === 'kit') {
     const gear = award(g, lootDice(g, g.road.site, 0, 655), {

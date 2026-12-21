@@ -1,3 +1,4 @@
+import { townSky } from './weather.js'
 import * as T from 'three'
 import { TILE } from './camera.js'
 import { random } from './generate.js'
@@ -14,24 +15,9 @@ export function buildStreets(scene, plan, site, tex, g) {
     oldFog = scene.fog
   scene.add(group)
   scene.fog = new T.FogExp2(sky[1], 0.029)
-  const background = document.createElement('canvas')
-  background.width = 512
-  background.height = 256
-  const c = background.getContext('2d'),
-    gradient = c.createLinearGradient(0, 0, 0, 165)
-  sky.forEach((v, i) => gradient.addColorStop(i / 3, v))
-  c.fillStyle = gradient
-  c.fillRect(0, 0, 512, 256)
-  for (let i = 0; i < 215; i++) {
-    c.fillStyle = i % 3 ? '#fff8ee88' : '#fff5d8'
-    c.fillRect(Math.floor(dice() * 512), Math.floor(dice() * 76), i % 7 ? 1 : 2, 1)
-  }
-  const backdrop = new T.CanvasTexture(background)
-  backdrop.colorSpace = T.SRGBColorSpace
-  scene.background = backdrop
-  const sun = new T.DirectionalLight('#ffddac', 2.15)
-  sun.position.set(-6, 10, 5)
-  group.add(sun, new T.HemisphereLight('#fff1ff', '#be8fff', 1.7))
+  const atmosphere = townSky(g, group, scene)
+  // Preserve the original decorative stream when resuming a saved village.
+  for (let i = 0; i < 430; i++) dice()
   const stone = ['#554961', '#6d6078', '#7f6f84', '#8d8093']
   const dark = '#301c39',
     oak = '#763f39',
@@ -402,6 +388,7 @@ export function buildStreets(scene, plan, site, tex, g) {
   }
   return {
     update(t, hero) {
+      atmosphere.update(t)
       for (const [i, { root, face }] of people.entries()) {
         root.rotation.y = Math.atan2(hero.x - root.position.x, hero.z - root.position.z)
         face.position.y = 26 + 0.16 * Math.sin(t * 2 + i)
@@ -425,7 +412,7 @@ export function buildStreets(scene, plan, site, tex, g) {
         if (!o.isSprite) o.geometry?.dispose()
         o.material?.dispose()
       })
-      backdrop.dispose()
+      atmosphere.backdrop.dispose()
       scene.background = oldSky
       scene.fog = oldFog
     },

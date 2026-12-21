@@ -1,3 +1,4 @@
+import { forecast } from './sky.js'
 import { street, nearby } from './village.js'
 import { spriteURL } from './assets.js'
 import { atlas, skyline, stops } from './landscape.js'
@@ -239,7 +240,7 @@ export function townPanel(g, which, notice = '') {
   if (which === 'journal')
     return [
       'Quest journal',
-      `<p class="gold">${r.town} · ${r.dungeon}</p>
+      `<p class="gold">${r.town} · ${r.dungeon}</p><p>${forecast(g)}</p>
     <p>${s.secured ? r.relic + ' recovered.' : g.returning ? 'Bring the ' + r.relic + ' to the first portal.' : 'Take the ' + r.relic + ' from the north vault on floor ' + r.depth + '. Evade or defeat ' + r.guardian + '.'}</p>
     ${tale(g, 0, b, true)}${g.inTown ? b('talk-0', 'Speak to ' + r.folk[0], 'tab') : ''}
     ${[0, 1].map((i) => contractCard(g, i) + (g.inTown ? b('talk-' + (2 - i), 'Speak to ' + r.folk[2 - i], 'tab') : '')).join('')}

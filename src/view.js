@@ -90,6 +90,13 @@ async function textures() {
 }
 const pi = Math.PI
 const species = Object.keys(monsters)
+const dustColors = [
+  [0.37, 0.94, 0.68],
+  [1, 0.38, 0.09],
+  [0.41, 0.87, 1],
+  [1, 0.25, 0.52],
+  [0.72, 0.53, 1],
+]
 const lerp = T.MathUtils.lerp
 const vec = () => new T.Vector3()
 const ndc = (v) => ({ x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * innerHeight })
@@ -200,6 +207,7 @@ export async function createView(canvas, g, settings) {
   const seeds = Array.from({ length: count }, () => [Math.random(), Math.random(), Math.random()])
   const bursts = []
   function dust(t) {
+    const palette = dustColors[g.road?.site ?? 0]
     particles.visible = motion()
     for (let i = 0; i < count; i++) {
       const [a, b, c] = seeds[i],
@@ -218,11 +226,11 @@ export async function createView(canvas, g, settings) {
         pos.setXYZ(
           i,
           Math.round(pivot.x / 24 - a + 0.5) * 24 + (a - 0.5) * 24 + Math.cos(t * 0.55 + i) * 0.4,
-          (c * 5 + t * 0.14) % 5.8,
+          (c * 5 + t * (g.road?.site === 1 ? 0.83 : 0.14)) % 5.8,
           Math.round(pivot.z / 24 - b + 0.5) * 24 + (b - 0.5) * 24,
         )
         const f = 0.48 + 0.43 * Math.sin(i + t * 2.1)
-        col.setXYZ(i, f, 0.42 * f, 0.82 * f)
+        col.setXYZ(i, palette[0] * f, palette[1] * f, palette[2] * f)
       }
     }
     pos.needsUpdate = col.needsUpdate = true

@@ -60,7 +60,7 @@ const options = {
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   ...storage.get('settings'),
 }
-const sounds = audio(options)
+const sounds = audio(options, () => (screen === 'town' || screen === 'play' ? g : null))
 let view,
   bag,
   panel = '',
@@ -536,7 +536,7 @@ function flash(color) {
 function animate(list) {
   view.effects(list)
   for (const e of list) {
-    sounds.play(e.kind)
+    sounds.play(e.kind, e)
     if (e.kind === 'swing' && options.motion && !options.thirdPerson)
       $('#rightHand img').animate(
         [
@@ -684,6 +684,7 @@ function streetStep(action) {
   const p = street(g),
     result = walk(plan, p, action)
   if (result?.moved) {
+    if (action !== 'left' && action !== 'right') g.skySteps = (g.skySteps || 0) + 1
     view.walk(p)
     promptStreet($('#town'), g, plan)
     $('#unsaved').hidden = book.save(slot, g)
