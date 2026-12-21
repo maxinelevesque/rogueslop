@@ -87,3 +87,7 @@ The Gilt Jackal, Glass Adder, Rust Maw and Ash Seer use original mirrored pixel 
 ### Bestiary and field items
 
 The twenty additional creature portraits use original code-drawn silhouettes, pixel details and individual palettes in [creatures.js](src/creatures.js). Each 48 × 48 texture also illustrates the bestiary. The quiver extends [item-art.js](src/item-art.js) with an original 16 × 16 pattern. Wands, sealed rings and dropped equipment reuse the game's own inventory patterns. The magnifier is an inline SVG path in [main.js](src/main.js).
+
+### The Five Roads
+
+[Landscape](src/landscape.js) draws the overworld, five skylines and fifteen resident portraits with original pixel shapes and palettes. [Streets](src/streets.js) builds the towns from original 3D geometry, including timber houses, market stalls, lanterns, gates, regional landmarks and villagers. The gates, windows, relics and quest objects reuse the game's own seal, stained glass, amulet and book designs. All of this art is generated locally.

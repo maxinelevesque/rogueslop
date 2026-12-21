@@ -98,12 +98,12 @@ export function cameraArm(tiles) {
 
 // Move up the arc over the hero's shoulder as the arm contracts. Keep the
 // hero at the same point on the screen as the angle and aspect ratio change.
-export function followCamera(tiles) {
+export function followCamera(tiles, extraDistance = 0) {
   const reach = cameraArm(tiles)
   let back
   return (pose, aspect, fov, dt, motion) => {
     const wide = ease(Math.max(0, Math.min(1, (aspect - 0.5) / 0.8)))
-    const desired = 3.85 + wide * 0.65
+    const desired = 3.85 + wide * 0.65 + extraDistance
     let limit = reach(pose, desired)
     if (pose.turn) {
       // Anticipate the bend, instead of abruptly retracting halfway through
