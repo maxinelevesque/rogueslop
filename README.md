@@ -1,6 +1,6 @@
-# Rogueslop • The Undercrypt
+# Rogueslop • The Five Roads
 
-A turn-based 3D dungeon crawler built with Three.js. Follow an animated hero in third person or switch to the first-person gauntlet and rune sword. Descend five floors, steal the Heart of the Iris and fight your way back to daylight. Encounters, magic items and secret rooms change between expeditions. All game assets are served locally.
+A turn-based 3D dungeon crawler built with Three.js. Follow an animated hero in third person or switch to the first-person gauntlet and rune sword. Walk through five towns, descend 69 floors across five dungeons and bring the Amulet of Daybreak back to the surface. Encounters, magic items and secret rooms change between expeditions. All game assets are served locally.
 
 ## Run locally
 
@@ -18,6 +18,22 @@ After rebuilding, run `sh hosting/install.sh` from the project root to update th
 
 For a new installation, add the private route once with `tailscale serve --bg --https=10443 http://127.0.0.1:17383` after checking that the port is free. To remove only this route, use `tailscale serve --https=10443 off`. To disable and unload the local host, use `launchctl disable gui/$(id -u)/net.rogueslop.undercrypt` and `launchctl bootout gui/$(id -u)/net.rogueslop.undercrypt`.
 
+## The Five Roads
+
+You arrive in Briarwick with 30 gold, two rations and a full stomach. Use the movement pad or WASD to explore the streets. Tap a nameplate to walk to a resident, step into them or face them and press Space. **Town guide** has shortcuts to the same people, the lift and the illustrated overworld. The north gate leads underground. The south gate opens the road map. Choose any unlocked town to travel there.
+
+| Town | Dungeon | Floors | Relic | Guardian |
+| --- | --- | ---: | --- | --- |
+| Briarwick | The Undercrypt | 5 | Iris Pendant | The Last Iris |
+| Emberport | The Brass Furnace | 8 | Emberheart Seal | The Kiln King |
+| Rimehaven | The Drowned Choir | 12 | Tidal Lens | The Snow Cantor |
+| Rosefall | The Glass Ossuary | 18 | Thorn Diadem | The Mirror Widow |
+| Starhollow | The Starless Vault | 26 | Amulet of Daybreak | The Eclipse Wyrm |
+
+Each market stocks food, potions, oil, lenses, arrows, one local specialty and a rare commission available once per town. Bed and supper cost 12 gold and restore HP, mana and food while curing poison and chill. The innkeeper and a local resident each offer a side quest. Check **Quests** or press **J** for the room, floor or task. Even discoveries made before accepting count. Bring a lost item to its owner for 60 gold and two lenses. Finish the innkeeper’s job for 40 gold and four permanent HP.
+
+Use **Field actions → Return to town** or **T** as often as you like between fights. Escape nearby awake foes, marks and snares before calling the lift. The lift remembers each landing, including your position, so you can restock or go back for a missed quest. Town visits and travel cost no food or turns. The street position and the underground position are saved separately.
+
 ## Heroes and saves
 
 Select **New game** to name a hero, choose a class and pick one of six cloak colors. Rotate the model with the arrows. The default name is Ash. Each class has the same actions and a different starting build.
@@ -28,11 +44,13 @@ Select **New game** to name a hero, choose a class and pick one of six cloak col
 | Arcanist | 24 | 18 | 4 | 12 |
 | Reaver | 34 | 8 | 8 | 7 |
 
+Reavers recover 2 HP on melee kills in addition to any healing from equipment.
+
 **Continue** resumes the last active hero. **Saved games** lets you switch among three slots. Each action saves automatically. In the dungeon, use **Settings → Save & return to title** to change heroes. Runs are local to this browser on this device. The tailnet host serves the game files and receives no saves. Clearing site data erases progress.
 
-The previous single save appears in slot one with the original stats, map and items intact. Older heroes receive the starter kit and credit for levels already earned. Starting a new hero fills an empty slot first. Replacing a slot requires confirmation and only takes effect when you enter the crypt. Death or victory ends that hero’s run.
+Unfinished five-floor runs join the first region in place. The previous single save appears in slot one with the original stats, map and items intact. Older heroes receive the starter kit and credit for levels already earned. Starting a new hero fills an empty slot first. Replacing a slot requires confirmation and only takes effect when you start the new journey. Death or victory ends that hero’s run.
 
-**Saved games → Hall of heroes** keeps the ten highest scores on this device. Score includes remaining gold, 12 points per kill, 150 per floor reached, 1,000 for the Heart and 2,500 for escaping. A later expedition can find the last fallen hero’s pack near where they died.
+**Saved games → Hall of heroes** keeps the top ten scores and all victories on this device. Earn 12 points per kill, 150 per new depth reached, 250 per quest turned in and 1,000 per relic delivered, plus unspent gold. After returning all five relics, you may finish side quests or retire. Retirement adds 5,000 points and the value of gear and provisions. A later expedition can find the last fallen hero’s pack near where they died.
 
 ## Gear and talents
 
@@ -48,17 +66,17 @@ Equip a weapon, helm, body piece, pair of boots, amulet and up to two rings. Cho
 
 Common gear has one main attribute. Enchanted, rare and mythic pieces roll one, two or three additional attributes. Deeper floors improve the odds. Forge a piece twice from its details screen for 20 and then 40 gold. Lock favorites to guard against sale. Only unlocked spares can be sold, and sales require confirmation.
 
-The first monster straight ahead drops armor. Look for a helm in the entry chest, weapons in forges, amulets in archives and boots in bat roosts. Elite guards in the Gilded Hoard drop at least rare gear, rising to mythic on floors four and five. Ironclad guards resist melee, Hexproof guards resist spells and Hollow guards drain mana.
+The first slime in Briarwick guarantees armor. Ordinary enemies without food have a 4% equipment roll. Look for a chance at a helm in entry chests, weapons in forges, amulets in archives and boots in bat roosts. Elite guards have a 45% chance at rare or better gear, rising to mythic at the highest encounter tiers. Ironclad guards resist melee, Hexproof guards resist spells and Hollow guards drain mana.
 
 Weapons and armor can also roll a different base within a set. Daggers get 6 bonus damage when thrown. Maces ignore Ironclad resistance and spears reach three tiles. Longswords, two-handed swords and staves trade melee for magic or raw damage. Armor ranges from leather to plate. Drop unlocked spares on an empty tile or throw a spare weapon, then retrieve it near the impact.
 
-Each level grants a relic choice and a talent point. Train **Duelist** for critical hits, **Mystic** for damage against frozen targets, **Warden** for armor or **Alchemist** for stronger potions. Rank three unlocks a mastery bonus. Training lasts for the run. Try a Moonveil set with Mystic, then follow Frost Nova with a bolt against a frozen foe.
+Choose one gift each level (+1 melee, +1 magic and mana, or +5 max HP with a heal) and gain a talent point. The first forge and archive used per dungeon give permanent stat increases. Train **Duelist** for critical hits, **Mystic** for damage against frozen targets, **Warden** for armor or **Alchemist** for stronger potions. Rank three unlocks a mastery bonus. Training lasts for the run. Try a Moonveil set with Mystic, then follow Frost Nova with a bolt against a frozen foe.
 
 **Supplies** holds healing potions, Moon Ether to refill mana, Cinder Bombs to hit nearby foes for 12 damage and Aegis Salt to absorb 8 damage. Valid uses cost a turn. You can also wait or spend 30 gold on Goldstorm here.
 
 ## Food, noise and discoveries
 
-Every paid turn uses one food, including waiting. A worn ring adds 25% and each bound item adds another 50%. You start with 100 food and one ration. Each vault key comes with another ration. Check bat roosts and moonwells for extra meals. At 50 food or less, eat from **Inventory → Supplies** for 70 food. The **Eat** shortcut appears at 35. At 15 you lose 2 melee damage. At zero you lose 1 HP per turn, even through a ward. Descending leaves your food unchanged.
+A dungeon turn, including waiting, costs 0.9 food on average. Each worn ring adds 0.15 and each bound item another 0.5. Bats, emus, orcs and griffins reliably drop a ration. Step onto it and choose **Take**. Each key includes a ration and markets sell them for 8 gold. Check bat roosts, caches and moonwells for extra meals. At 50 food or less, eat from **Inventory → Supplies** for 70 food. The **Eat** shortcut appears at 35. At 15 you lose 2 melee damage. At zero you lose 1 HP per turn, even through a ward. Descending leaves your food unchanged.
 
 Tap the **magnifier** or press **X** for Field actions. The default pickup mode collects keys, purses, ordinary chests and room rewards as you walk. Switch **Pickup** to **Always ask** to leave even these untouched. The choice is saved per hero.
 
@@ -71,7 +89,7 @@ Step onto a vial, scroll, wand, ration or sealed item. **Take** spends a turn an
 - You can drop a find on an empty tile and recover it later. An identified **Slumber** scroll has a choice. Read it to freeze nearby enemies for four turns or lay it underfoot to block melee. Lifting a laid ward destroys it.
 - Sealed coffers contain rare or better gear. A **?** marks an untested piece. It has a one-in-three chance to bind when equipped. Inspect it with a lens first or take the risk. A **!** marks a curse. A moonwell, Release scroll or 30 gold in the item panel lets you remove a bound item.
 
-| Enemy | First floor | What to watch for |
+| Enemy | First Undercrypt floor | What to watch for |
 | --- | ---: | --- |
 | Gilt Jackal | 1 | Steals up to 12 gold on a hit and runs. Shoot it to get your coins back. |
 | Glass Adder | 1 | A bite poisons you for four turns. A blood potion or moonwell cures it. |
@@ -82,9 +100,9 @@ Step onto a vial, scroll, wand, ration or sealed item. **Take** spends a turn an
 
 Older saves retain their current floor, gear, discovered identities and remaining supplies. Newly generated floors use the expanded tables. For a save from before the return journey, missing earlier floors are reconstructed from the seed without replenishing ordinary loot.
 
-## Survive the crypt
+## Survive the return journey
 
-Follow either side passage to the north vault, grab the golden key, then walk onto the round portal in the entry hall. On floor five, defeat the Last Iris to take its Heart and three rations. Return to the portal on each floor to climb back up. Opened paths, cleared rooms and loot left behind persist. The Heart wakes survivors, opens shortcuts and draws new sentries as you approach the surface. Escape through the first portal to win.
+Follow either side passage to the north vault, grab the golden key, then walk onto the round portal in the entry hall. On the deepest floor, fight or evade the guardian. Step onto the relic and choose **Take**. The relic has its own space outside the pouch. Taking it seals the lift and gives you three rations. Climb back up through each entry portal. Surviving monsters wake up, shortcuts open and new sentries join the hunt. Even-numbered landings on the way back supply another ration. Carry the relic through the first portal to secure it and unlock the next road. The fifth homecoming unlocks retirement.
 
 Use **Search** near drafts, uneven stone or suspicious chests. It costs one turn and can open a cache or shortcut, expose a mimic or reveal traps. Hidden hazards include poison darts, snares, sleeping gas, teleporters and trapdoors. A trapdoor can send you down without the key or the normal healing on descent. Light oil for 30 turns of visibility in dark chambers.
 
@@ -95,9 +113,11 @@ Use **Search** near drafts, uneven stone or suspicious chests. It costs one turn
 | Q / E or left / right arrows | Turn without spending a turn |
 | Space or 1 | Strike two tiles ahead, or three with a spear |
 | X / C | Open Field actions / search |
+| T / J | Call the lift / open the quest journal |
+| Space / M in town | Interact / open the overworld |
 | B / O | Shoot an arrow / light the lantern |
 | 2 | Void Bolt, 3 MP |
-| 3 | Frost Nova, 5 MP, freezes nearby enemies for three enemy phases |
+| 3 | Frost Nova, 5 MP, deals 56% of magic damage and freezes for two enemy phases. Guardians thaw after one. Thawed foes resist freezing for two phases |
 | 4 or H | Restore up to 16 HP plus potion bonuses and cure poison |
 | F | Eat a ration |
 | Comma | Take the find underfoot |
@@ -122,6 +142,7 @@ Each valid action gives enemies a turn. Opening panels, turning in place and cha
 
 ## Source
 
+- [Campaign](src/campaign.js), [regions and relics](src/roads.js), [town interfaces](src/town.js), [street navigation](src/village.js), [3D streets](src/streets.js) and [overworld art](src/landscape.js)
 - [Game rules and progression](src/game.js), [survival and discoveries](src/survival.js) and [floor generation](src/generate.js)
 - [Item catalog](src/catalog.js), [projectiles](src/projectiles.js), [bestiary](src/bestiary.js) and [the return journey](src/expedition.js)
 - [World geometry and materials](src/dungeon.js)
