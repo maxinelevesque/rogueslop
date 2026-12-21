@@ -337,7 +337,7 @@ export async function createView(canvas, g, settings) {
     mode = 'town'
     dress()
     scene.add(shade)
-    hall = buildStreets(scene, plan, g.road.site, tex)
+    hall = buildStreets(scene, plan, g.road.site, tex, g)
     travel = movement(p)
     sightlines = { tiles: { ...plan.tiles } }
     for (const gate of plan.stops.slice(3)) sightlines.tiles[gate.x + ',' + gate.z] = true

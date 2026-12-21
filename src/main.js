@@ -1,5 +1,6 @@
 import { atLandmark, invokeLabel, terrainHint } from './regions.js'
 import { place, region, roads, townState, contract } from './roads.js'
+import { crossing, travelChoice, respond } from './stories.js'
 import { purchase, liftLabel } from './campaign.js'
 import { village, street, walk, route, nearby } from './village.js'
 import { town, townPanel, promptStreet } from './town.js'
@@ -313,6 +314,7 @@ function show(which, notice) {
   const head = screen === 'home' || g.status === 'play'
   if (
     which.startsWith('talk-') ||
+    which.startsWith('crossing-') ||
     ['journal', 'lift-list', 'homecoming', 'retirement'].includes(which) ||
     (which === 'won' && g.road)
   ) {
@@ -753,6 +755,15 @@ function input(action, uid) {
       sounds.play('click')
       return drawTown()
     }
+    if (cmd === 'travel' && crossing(g, n)) return show('crossing-' + n)
+    if (cmd === 'pass') {
+      if (panel !== 'crossing-' + n || !travelChoice(g, n, action.split('-')[2])) return
+      if (townAction(g, 'travel', n)) {
+        sounds.play('level')
+        return resume()
+      }
+      return
+    }
     if (['enter', 'travel', 'retire'].includes(cmd)) {
       if (!townAction(g, cmd, n)) return
       sounds.play(cmd === 'enter' ? 'descend' : 'level')
@@ -761,6 +772,17 @@ function input(action, uid) {
     if (cmd === 'talk' || action === 'lift-list' || action === 'retirement') {
       sounds.play('click')
       return show(action)
+    }
+    if (cmd === 'reply' && panel === 'talk-' + n) {
+      const result = respond(g, n, action.split('-')[2])
+      if (result) {
+        log(g, result, 'gold')
+        if (townState(g).choice === 'town') view.village(plan, street(g))
+        save()
+        sounds.play('loot')
+        show(panel, '◆ ' + result)
+      }
+      return
     }
     if (cmd === 'buy' || cmd === 'contract') {
       const message = cmd === 'buy' ? purchase(g, param) : contract(g, n)

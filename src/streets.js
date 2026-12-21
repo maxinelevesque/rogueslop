@@ -1,12 +1,12 @@
 import * as T from 'three'
 import { TILE } from './camera.js'
 import { random } from './generate.js'
-import { roads } from './roads.js'
+import { roads, townState } from './roads.js'
 import { costume } from './residents.js'
 
 // Batch the masonry, cobbles and foliage into a handful of instanced draws.
 // The towns share the dungeon camera, party model and movement queue.
-export function buildStreets(scene, plan, site, tex) {
+export function buildStreets(scene, plan, site, tex, g) {
   const { sky, roofs, color } = roads[site],
     dice = random(1129 + site * 123)
   const group = new T.Group(),
@@ -354,6 +354,30 @@ export function buildStreets(scene, plan, site, tex) {
       box(a, 3.3, b, 0.53, 0.84, 0.53, '#ffe190')
       cone(a, 4, b, 0.77, 0.69, 0.77, roofs[0])
       light(a, 3.31, b, '#ff9135', 4.5)
+    }
+  // The square keeps its festival lanterns after a homecoming. Choosing
+  // the public project adds embroidered pennants above the stalls.
+  const life = townState(g)
+  if (life.secured || life.choice === 'town')
+    for (const side of [-1, 1]) {
+      for (const z of [-7.4, 6.4]) {
+        const x = side * 7.15
+        box(x, 2.3, z, 0.14, 4.6, 0.14, gold)
+        if (life.choice === 'town') {
+          box(x + side * 0.8, 3.71, z, 1.52, 1.29, 0.11, color)
+          box(x + side * 0.8, 3.71, z, 0.54, 0.54, 0.17, cream, 0, 0.785)
+          box(x + side * 0.8, 3.12, z, 1.56, 0.13, 0.2, gold)
+        }
+        if (life.secured) {
+          for (let j = 0; j < 4; j++) {
+            const y = 5.6 - 0.17 * j
+            box(x - side * j * 1.86, y, z, 0.61, 0.78, 0.61, j % 2 ? color : '#ffcd61', 0.6)
+            box(x - side * j * 1.86, y + 0.4, z, 0.59, 0.14, 0.59, oak, 0.6)
+            light(x - side * j * 1.86, y, z, '#ffae48', 2.65)
+            box(x - side * (j + 0.5) * 1.86, y + 0.53, z, 1.9, 0.06, 0.07, oak, 0, 0.09 * side)
+          }
+        }
+      }
     }
   batch(group, new T.BoxGeometry(), blocks)
   batch(group, new T.ConeGeometry(1, 1, 5), roofsAndTrees)

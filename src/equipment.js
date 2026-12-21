@@ -232,6 +232,11 @@ export function stats(g, equipment = g.worn) {
     add(result, perk, g.talents[key])
     if (g.talents[key] === 3) add(result, mastery)
   }
+  if (g.road) {
+    if (g.road.towns[1].choice === 'self') result.power += 2
+    if (g.road.towns[2].choice === 'self') result.magic += 2
+    if (g.road.towns[3].choice === 'self') result.crit += 9
+  }
   result.armor = Math.max(0, Math.min(60, result.armor + g.plating) - g.rust)
   result.power = Math.max(1, result.power - g.drain)
   if (g.food <= 15) result.power = Math.max(1, result.power - 2)

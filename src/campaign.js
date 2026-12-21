@@ -11,6 +11,7 @@ import {
   allHome,
   retreatBlock,
 } from './roads.js'
+import { discount } from './stories.js'
 import { decorate } from './regions.js'
 import { generate } from './generate.js'
 import { stats, award, lootDice, describe } from './equipment.js'
@@ -135,6 +136,7 @@ export function changeTown(g, n, makeFloor) {
   return true
 }
 export function registerFloor(g) {
+  if (g.road.towns[0].choice === 'self') g.barrier = Math.max(g.barrier, 5)
   const s = townState(g)
   s.deep = Math.max(s.deep, g.floor)
   progress(g, 'depth', s.deep)
@@ -159,9 +161,13 @@ export const market = {
 }
 export const stock = (g) => ['rations', 'potions', 'arrows', 'oil', 'lenses', region(g).specialty, 'kit']
 export const commission = (g) => ['weapon', 'armor', 'ring', 'helm', 'amulet'][g.road.site]
+export function localPrice(g, key) {
+  return Math.ceil((market[key][1] * (100 - discount(townState(g)))) / 100)
+}
 export function purchase(g, key) {
   if (!g.inTown || g.status !== 'play' || !['rest', ...stock(g)].includes(key)) return
-  const [name, price, amount] = market[key]
+  const [name, , amount] = market[key]
+  const price = localPrice(g, key)
   const s = townState(g)
   if (g.gold < price || (key === 'kit' && s.sold)) return
   if (key === 'rest') {

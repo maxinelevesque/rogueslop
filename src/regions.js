@@ -1,3 +1,4 @@
+import { townState } from './roads.js'
 import { chambers, id, random } from './generate.js'
 
 export const domains = [
@@ -139,6 +140,8 @@ export function invoke(g, fx, log, hurt) {
   }
   if (!p.harvested) {
     p.harvested = true
+    const town = townState(g)
+    town.seals = (town.seals || 0) + 1
     g.shards = (g.shards || 0) + 1
     log(g, '+1 starshard for the town workshop.', 'gold')
   }
