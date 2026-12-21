@@ -80,14 +80,120 @@ Strict asymmetrical composition: all the main subjects are in the RIGHT half, ce
 The entire LEFT 43 percent should be deeply shadowed midnight indigo, cool and quiet and low-contrast with silhouettes of ruins, thin dangling chains, dim violet drifting mist and sparse sparks, a little torch fire at the very bottom left. This gives negative space for menu text I will add later. Keep bright moon, knight, castle concentrated on RIGHT side so they can fit within the same narrow portrait crop. No type, no logo, no icons, no assembled game menu. Pixel clusters everywhere, crisp color steps, rich dark blues, radiant oranges, amethyst, scarlet and electric cyan highlights.
 ```
 
-### Survival sprites
+### Survival and field items
 
-The Gilt Jackal, Glass Adder, Rust Maw and Ash Seer use original mirrored pixel masks and custom palettes in [denizens.js](src/denizens.js). The food, colored scrolls and sealed coffers extend the original pixel patterns in [item-art.js](src/item-art.js). Vials use the existing ether pattern with new palettes. The inventory and WebGL scene draw from the same patterns. These additions require no external art or licenses.
-
-### Bestiary and field items
-
-The twenty additional creature portraits use original code-drawn silhouettes, pixel details and individual palettes in [creatures.js](src/creatures.js). Each 48 × 48 texture also illustrates the bestiary. The quiver extends [item-art.js](src/item-art.js) with an original 16 × 16 pattern. Wands, sealed rings and dropped equipment reuse the game's own inventory patterns. The magnifier is an inline SVG path in [main.js](src/main.js).
+The food, colored scrolls, sealed coffers and quiver extend the original pixel patterns in [item-art.js](src/item-art.js). Vials use the ether pattern with new palettes. Wands, sealed rings and dropped equipment reuse the game's inventory patterns. The magnifier is an inline SVG path in [main.js](src/main.js).
 
 ### The Five Roads
 
-[Landscape](src/landscape.js) draws the overworld, five skylines and fifteen resident portraits with original pixel shapes and palettes. [Streets](src/streets.js) builds the towns from original 3D geometry, including timber houses, market stalls, lanterns, gates, regional landmarks and villagers. The gates, windows, relics and quest objects reuse the game's own seal, stained glass, amulet and book designs. All of this art is generated locally.
+[Landscape](src/landscape.js) draws the overworld and five skylines. [Streets](src/streets.js) builds the towns from original 3D geometry, including timber houses, market stalls, lanterns, gates and regional landmarks. The gates, windows, relics and quest objects reuse the game's own seal, stained glass, amulet and book designs.
+
+## Character artwork
+
+The built-in ImageGen tool generated five original transparent sheets for this pass. Each cell was split out as an individual PNG and scaled down, preserving transparency. The first four sheets share the opening paragraph below. Append the text in the corresponding section to get the full prompt. The town sheet uses a separate prompt.
+
+The four original monsters above set the style. The other 24 species share their new artwork between battle and the bestiary. The five guardians have unique artwork in battle and retain the abilities of their base species. [Creatures](src/creatures.js) sets height, lift and hit colors for each sprite.
+
+The three class portraits show the default designs. Dye choices, found equipment and class-specific embroidery appear on the [jointed hero models](src/hero.js). The [resident models](src/residents.js) pair each town portrait with a street costume and hand prop. Each model uses separate instanced batches for the head and body.
+
+### Shared direction for sheets 1–4
+
+```text
+Production sprite atlas for Rogueslop, an original gothic dungeon crawler. A wide 2:1 landscape transparent PNG. EXACTLY EIGHT separate pixel-art enemy sprites arranged in two aligned rows of FOUR, equal square cells, centers at 12.5%, 37.5%, 62.5%, 87.5% width, 25% and 75% height. Each is one fully visible figure, whole body from head to toes, including tips, wings, weapons and tail. Fit each within the central 83% of its square with ample invisible padding between figures and along outer edges. Absolutely NO background, floor, cast shadow, fog, floating particles, tiles, boxes, borders, words, dividers, swatches or labels. True alpha transparency. Every sprite isolated, no contact or cropping.
+Style target: exquisite hand-pixelled 16-bit gothic arcade bestiary. Distinct, dynamic attack-ready silhouettes facing the viewer or turned slightly three-quarter toward viewer. Fierce expressive eyes, crisp dark plum-black contour, intricate little clusters of stepped highlights and reflected colored light on armor, fur, scales, cloth and bone, bright saturated jewel tones, hot gold key light from upper left, violet rim light, deep inky shadows, punchy contrast. Visible chunky square pixels, spectacular polished pixel illustration, no blurry gradients, vector shapes, flat icons, 3D models or overly cute chibi. Match detail and craft equally across all eight, no repeated bases. Each sprite must still read at 90 pixels tall.
+```
+
+### 1. Early encounters
+
+[thief](assets/thief.png) · [adder](assets/adder.png) · [beetle](assets/beetle.png) · [seer](assets/seer.png) · [ant](assets/ant.png) · [emu](assets/emu.png) · [kestrel](assets/kestrel.png) · [hobgoblin](assets/hobgoblin.png)
+
+```text
+TOP ROW left to right:
+1. Gilt Jackal, a wiry anthropomorphic jackal thief with tall black ears, tawny muzzle, gleaming turquoise eyes, purple hood and ragged mantle, sneaking with a bulging clutched gold coin pouch and short curved dagger.
+2. Glass Adder, a jade and turquoise translucent viper poised in elegant S-shaped coils, faceted glass scales, coral eyes, delicate forked red tongue, ivory fangs. No hood or rattle.
+3. Rust Maw, a huge front-facing armored rhinoceros beetle with six segmented legs, a great ore-crushing forked horn, cyan pinpoint eyes, chipped red-orange iron shell with bronze rivets.
+4. Ash Seer, sinister floating sorcerer masked by a black hollow cowl, one blazing orange eye, ceremonial gold antlered tiara, torn wine and violet robes disintegrating into wispy ends, hands raised holding ember magic.
+BOTTOM ROW left to right:
+1. Giant Ant looming toward the viewer, deep red lacquered chitin, amber striped raised abdomen, elbowed antennae, six pointed legs, oversized open sickle mandibles.
+2. Battle Emu, a shaggy charcoal brown flightless emu bird sprinting toward us, long muscular gold legs with three talons, scruffy russet feather coat, intense blue head with narrow black beak, no arms.
+3. Kestrel, small fierce diving falcon, symmetrical upraised copper wings with cream speckles, blue slate tips, sharply hooked beak, golden talons lunging toward viewer.
+4. Blood-red Hobgoblin warrior with long pointed ears, a tall orange mohawk, blue face paint, battered patchwork iron armor and spiked mace lifted in its right hand.
+```
+
+### 2. Denizens of the middle floors
+
+[orc](assets/orc.png) · [zombie](assets/zombie.png) · [snake](assets/snake.png) · [nymph](assets/nymph.png) · [centaur](assets/centaur.png) · [fungus](assets/fungus.png) · [mimic](assets/mimic.png) · [ice](assets/ice.png)
+
+```text
+TOP ROW left to right:
+1. Orc raider, brawny olive green, big lower ivory tusks, shaved scalp with black topknot, leather harness, dented bronze shoulder plate, gripping a heavy iron cleaver with jagged edge.
+2. Zombie grave digger lurching forward with one hand clawing out at us, pale blue-green skin, one luminous lime eye, crooked jaw, soil-stained tattered brown overcoat, broken shackles, no gore.
+3. Rattlesnake poised to strike, triangular head, open jaws with long ivory fangs, dry ochre and orange diamondback scale pattern over muscular coils, very visible upturned segmented golden rattle on the side. No cobra hood.
+4. Nymph, a beautiful mischievous adult forest thief, graceful pointy ears, wild pink flower hair, fully clothed in layered teal leaf armor with violet cape, one arm clutching a stolen potion bottle with a cork, taking a nimble leaping step.
+BOTTOM ROW left to right:
+1. Centaur archer, chestnut stallion lower body with four horse legs, muscular human torso in green and gold armored tunic, dark windblown hair, bow drawn with arrow, seen three-quarter to show the equine body and all hooves.
+2. Violet fungus, a malevolent giant magenta toadstool with luminous lavender spots, golden glaring eyes beneath the mushroom cap, dense glowing pink gills, ivory trunk with purple root tentacles squirming in all directions.
+3. Mimic, a ferocious living treasure chest, brown wood and ornate gold bands, lid gaping upward with rows of vicious ivory fangs, a purple prehensile tongue lolling toward us, crimson eyes, tiny claw feet.
+4. Ice Monster, a towering humanoid golem made from jagged translucent blue glaciers, a carved angular face with glowing white eyes inside, massive crystalline fists, sharp frozen pauldrons and shards of ice down its back. Entire figure standing on two heavy ice feet.
+```
+
+### 3. Deep dungeon monsters
+
+[troll](assets/troll.png) · [phantom](assets/phantom.png) · [yeti](assets/yeti.png) · [wraith](assets/wraith.png) · [vampire](assets/vampire.png) · [griffin](assets/griffin.png) · [medusa](assets/medusa.png) · [dragon](assets/dragon.png)
+
+```text
+Leave generous transparent gutters. These are eight independent subjects. TOP ROW left to right:
+1. Regenerating swamp troll. Massive hunchbacked mossy green brute with a very long warty nose, huge expressive pointed ears, uneven teeth, tangled moss and little shelf mushrooms on its back, apelike knuckles scraping the ground. No weapon.
+2. Vanishing phantom. An eerie pale white porcelain mask with blank sapphire tears and two long grasping spectral hands, wrapped in elegant flowing icy mint and spectral seafoam veils. Its lower body curls up into a single long ghostly tapered wisp. No armor.
+3. Snow yeti. Formidable shaggy snow-white ape with indigo face, visible curling black ram horns, a wide roaring mouth with four tusks, two massive fur-covered arms raised to pound its chest, broad hairy feet.
+4. A sinister revenant wraith: floating, tall and slender, an iron black hood and ragged purple velvet robes, green pinprick eyes in a shadow face, bony skeletal hand holding a single crescent-bladed scythe, chains with tiny gold hourglass, shredded purple tendrils instead of feet.
+BOTTOM ROW left to right:
+1. Aristocratic vampire count, porcelain pale sharp face with pointed ears, swept black hair with white streak, exposed white fangs, crimson eyes, raised claw hand, huge flared red lined black cape with a high collar and a jeweled gold clasp, dark embroidered suit and elegant knee boots.
+2. Mighty griffin leaping toward us, amber eyes and hooked golden eagle beak, proud white feathered eagle head, two arched raised feathered gold wings, tawny lion body and curling tufted tail, forelegs with outstretched talons.
+3. A gorgon. Powerful adult female archer with a crown of living emerald snakes hissing in different directions around her face, glowing chartreuse eyes, green skin, ornate bronze breastplate covering her torso, holding a bronze bow, a long coiling turquoise-scaled snake tail instead of legs.
+4. A ferocious classic crimson fire dragon crouched on four clawed feet, facing the viewer with black swept horns, opened leathery wings tucked high, long heavy coiled red tail, golden belly plates, orange fire glowing INSIDE the snarling jaws.
+```
+
+### 4. Road guardians and class portraits
+
+[iris](assets/iris.png) · [kilnking](assets/kilnking.png) · [cantor](assets/cantor.png) · [widow](assets/widow.png) · [wyrm](assets/wyrm.png) · [vanguard](assets/vanguard.png) · [arcanist](assets/arcanist.png) · [reaver](assets/reaver.png)
+
+```text
+This sheet contains FIVE full-body unique relic guardians, followed by THREE hero head portrait icons. No clipped tips, no overlap, leave empty gutters between figures.
+TOP ROW left to right, four imposing full body bosses:
+1. The Last Iris, a gigantic single amber slit-pupil eye in a blooming burgundy and violet iris flower with luminous turquoise petal tips, an ornate golden thorn crown with tall prongs, curling thorny vines dangling below it. No other eyes or body.
+2. The Kiln King, a huge muscular charcoal troll blacksmith monarch wearing a great molten gold crown and ancient smoke-black iron plate armor seamed by glowing lava, his chest a roaring iron grate furnace, fiery forked beard, massive forge hammer beside him, heavy iron boots.
+3. The Snow Cantor, a tall elegant icy crystalline choir spirit with a spiked silver crown, white faceted singing face and glowing cyan eyes, choir robes of cascading blue ice shards, delicate hands raised to conduct an orchestra, icicle organ pipes fanning behind her.
+4. The Mirror Widow, regal gorgon queen in burgundy and rose gold armor, ivory porcelain mask with a crack, glowing magenta eyes, hair made of silver snakes tipped with red jewels, coiled serpent tail of mirrored silver and crimson scales, a halo of six floating crimson mirror shards.
+BOTTOM ROW left to right:
+1. The Eclipse Wyrm. Full body of a mighty dark purple and black celestial dragon with huge curled horns of gold, four claw feet, raised black wings with violet star-speckled membranes, luminous amethyst maw and eyes and a thin golden solar eclipse ring behind its head. Within its own cell only.
+2. Knight class portrait ICON. Head and shoulders bust only, face entirely hidden in a polished medieval indigo steel great helm with elaborate gold trim, vertical visor slits, flowing deep crimson feather plume, glowing narrow aqua eyes and red scarf. Turned slightly to the right.
+3. Arcanist class portrait ICON. Head and shoulders bust only, a mysterious mage wearing a large crooked purple wizard hat with bright turquoise diamond stone and gold band, floppy folded tip, high purple collar, no visible features except two glowing cyan eyes inside perfectly dark face shadow. Turned slightly to the right.
+4. Reaver class portrait ICON. Head and shoulders bust only, an enigmatic dual-wielding assassin with a crimson cowl, blackened steel cheek plates, gold diamond forehead clasp, dark red scarf masking lower face and fierce ice-blue eyes in dark shadow. Turned slightly to the right. All three icons have fully transparent surroundings and a tapered bottom silhouette. No circle, frame or badge.
+```
+
+### 5. Town residents
+
+[pip](assets/pip.png) · [rusk](assets/rusk.png) · [sen](assets/sen.png) · [fenn](assets/fenn.png) · [ashka](assets/ashka.png) · [yara](assets/yara.png) · [calia](assets/calia.png) · [oona](assets/oona.png) · [amara](assets/amara.png) · [toll](assets/toll.png) · [rowan](assets/rowan.png) · [hob](assets/hob.png) · [ivar](assets/ivar.png) · [vesper](assets/vesper.png) · [lyra](assets/lyra.png)
+
+```text
+Generate one game-ready transparent PNG sprite atlas for an original fantasy adventure RPG. Wide landscape 5:3 ratio. Exactly 15 distinct meticulously detailed 16-bit pixel-art head-and-shoulders portraits in a rigid grid of FIVE columns and THREE rows. Five faces in each row. Each portrait isolated in its own equal square cell, with generous clear transparent space around each portrait. Centers at 10%,30%,50%,70%,90% of width, at 16.67%,50%,83.33% of height. Use only 80% of the cell for the portrait. Entire headgear and hair visible. Show bust down to shoulders with bottom silhouette tapered, looking slightly to the left or toward us, expressive faces with distinct personalities and facial structures. Hand pixelled gothic fantasy arcade game art with crisp dark inky plum pixel outlines, jewel-toned costumes, bright glints of gold, warm highlights from the top left and cool reflected violet light on shadows. Sophisticated compact pixel clusters and deliberate stepped edges, detailed enough for a character dialogue screen but bold enough to read as small icons. NOT a character lineup. No background, border, medallion, frames, boxes, words, labels, hands, text, glow or divider lines. Real alpha transparency everywhere outside the fifteen portrait silhouettes. No overlap, no cut off hair.
+Top row from left, five merchants:
+1. Cheerful freckled young adult man with chestnut curls, green cap with long white feather and brass badge, green doublet.
+2. Stocky tan older man with thick copper mustache, soot-streaked red hair, brass goggles on the brow, orange leather smith's apron.
+3. Dark brown skinned woman with high cheekbones, navy hair, cyan turban with an amber jewel, gold earrings and blue fur-trimmed cloak.
+4. Pale slender man with long red hair tied back, burgundy broad brimmed cavalier hat with a red rose on it, neatly trimmed goatee, crimson coat.
+5. Brown skinned woman with dark wavy hair, violet hood with gold coins and a crescent clasp over the brow, purple robe.
+Middle row from left, five innkeepers:
+1. Smiling dark brown skinned woman with black hair in two long braids, white kerchief, a sprig of green leaves and a saffron gold shawl.
+2. Stout fair skinned woman with a huge curly ginger bun with red bandana, freckles, rosy cheeks and white blouse under a red bodice.
+3. Tan older matron, silver hair in a long single braid, rounded nose, fluffy white fur collar and indigo cloak.
+4. Smiling brown skinned woman with voluminous curly dark hair with a pink flower on one side, pearls and fuchsia shawl.
+5. Kindly elderly innkeeper man with very pale skin, fluffy silver beard and walrus mustache, short violet nightcap and a royal blue dressing gown.
+Bottom row from left, five quest givers:
+1. A weathered old tan bell keeper, long silver beard, pointed evergreen hat with a brass bell dangling at the crooked tip, moss robe.
+2. Broad dark haired female foundry master, dark brown skin, hair shaved on the sides in a short central crest, brass welding visor pushed up above the forehead, leather and heavy brass armor.
+3. Stoic fair lighthouse keeper man, shaggy ginger beard, black eye patch, mustard yellow fisherman's cap, heavy navy coat.
+4. A slim young adult androgynous court musician with tawny skin, swept white-blond hair, pink and plum jester cap with bells, white ruffed collar, velvet purple clothing.
+5. Mysterious adult female astronomer with long straight white hair, light olive skin, upright crescent gold circlet with central amethyst and high midnight-blue star-patterned collar.
+```

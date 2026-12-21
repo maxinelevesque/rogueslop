@@ -146,8 +146,14 @@
   padding-bottom: 13px;
   gap: 9px;
 }
-.resident canvas,
-.speaker canvas {
+.townFace {
+  display: block;
+  aspect-ratio: 1;
+  object-fit: contain;
+  object-position: bottom;
+  flex-shrink: 0;
+  image-rendering: auto;
+  border-radius: 8px;
   width: clamp(48px, 5rem, 96px);
   background: linear-gradient(#171128, #5b4067);
   border: 1px solid #886480;
@@ -388,6 +394,10 @@ body:not(.still) .relicPrize svg {
   }
 }
 @media (max-width: 940px) {
+  .village > div {
+    position: relative;
+    inset: auto;
+  }
   .depart {
     grid-template-columns: 1fr;
     justify-items: center;
@@ -405,7 +415,7 @@ body:not(.still) .relicPrize svg {
   .resident {
     padding: 10px 6px;
   }
-  .resident canvas {
+  .resident .townFace {
     width: 3.2rem;
   }
   .resident small {
@@ -440,7 +450,7 @@ body:not(.still) .relicPrize svg {
     text-align: center;
     padding: 14px 3px 7px;
   }
-  .resident canvas {
+  .resident .townFace {
     width: min(17vw, 82px);
   }
   .resident small {
@@ -519,7 +529,7 @@ body:not(.still) .relicPrize svg {
     gap: 3px;
     padding: 10px 3px 5px;
   }
-  .resident canvas {
+  .resident .townFace {
     width: 44px;
   }
   .resident b {
@@ -674,6 +684,13 @@ body.walking .roadTop {
   left: 14px;
   min-height: 48px;
   color: #ffdd86;
+}
+@media (max-width: 940px) {
+  #town .walkAgain {
+    position: relative;
+    inset: auto;
+    margin: 12px 0 8px 12px;
+  }
 }
 @media (any-pointer: coarse), (max-width: 960px) {
   .streetHint {

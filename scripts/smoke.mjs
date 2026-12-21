@@ -59,6 +59,24 @@ async function checkInventory(page) {
   return layout.text
 }
 
+async function checkPortraits(page, selector, count) {
+  const images = page.locator(selector)
+  await images.first().waitFor()
+  const widths = await images.evaluateAll((list) =>
+    Promise.all(
+      list.map(async (img) => {
+        await img.decode()
+        return img.naturalWidth
+      }),
+    ),
+  )
+  if (count) assert.equal(widths.length, count, selector)
+  assert.ok(
+    widths.every((w) => w >= 120),
+    selector,
+  )
+}
+
 async function checkSurvival(page, mobile, press, ready, save) {
   // Put a real generated vial in reach without a fight interrupting the layout
   // checks. Start just one step from the hunger warning.
@@ -173,10 +191,7 @@ async function checkSurvival(page, mobile, press, ready, save) {
   assert.ok(result.journal[label].known)
   await press('#field')
   await press('[data-action="bestiary"]')
-  await page
-    .locator('.guide img')
-    .first()
-    .evaluate((img) => img.decode())
+  await checkPortraits(page, '.guide img')
   await press('#modal .exit')
   if (mobile) {
     await press('#field')
@@ -251,6 +266,7 @@ async function play(url, mobile) {
     await page.goto(url)
     await ready()
     await press('#menu [data-action="new"]')
+    await checkPortraits(page, '.role img', 3)
     await page.locator('#heroName').fill('Ember')
     await press('[data-action="role-1"]')
     await press('#begin')
@@ -276,7 +292,14 @@ async function play(url, mobile) {
     assert.deepEqual(walked.road.towns[0].street, { x: 0, z: 1, dir: 0 })
     await press('#town [data-action="town"]')
     await page.locator('#town .village').waitFor()
+    await checkPortraits(page, '.resident .townFace', 3)
+    if (mobile) {
+      const back = await page.locator('#town .walkAgain').boundingBox()
+      const label = await page.locator('.village .roadLabel').boundingBox()
+      assert.ok(back.y + back.height <= label.y, 'Town heading overlaps the return button')
+    }
     await press('#town [data-action="talk-2"]')
+    await checkPortraits(page, '#modal .speaker .townFace', 1)
     await press('[data-action="contract-0"]')
     assert.equal((await save()).road.towns[0].contracts[0], 'active')
     await press('#modal .exit')

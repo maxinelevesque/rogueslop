@@ -1,5 +1,6 @@
 import { street, nearby } from './village.js'
-import { atlas, face, skyline, stops } from './landscape.js'
+import { spriteURL } from './assets.js'
+import { atlas, skyline, stops } from './landscape.js'
 import {
   roads,
   region,
@@ -29,12 +30,8 @@ const badge = (g, i) => {
         ? 'Claim reward'
         : 'In progress'
 }
-const image = (i) => `<canvas width="40" height="40" data-face="${i}" aria-hidden="true"></canvas>`
-export function drawPeople(el, site) {
-  el.querySelectorAll('[data-face]').forEach((canvas) =>
-    face(canvas, site * 3 + Number(canvas.dataset.face)),
-  )
-}
+const image = (name) => `<img alt="" class="townFace" src="${spriteURL(name.toLowerCase())}">`
+
 export function promptStreet(el, g, plan) {
   const p = street(g),
     r = region(g)
@@ -113,7 +110,7 @@ export function town(el, g, mode, selected, plan) {
         .map(([job, shop], i) =>
           b(
             'talk-' + i,
-            image(i) +
+            image(r.folk[i]) +
               '<span><b>' +
               r.folk[i] +
               '</b><small>' +
@@ -136,10 +133,7 @@ export function town(el, g, mode, selected, plan) {
       </div>
     </div></div>`)
   if (map) atlas(el.querySelector('.atlasArt'), site, completed(g))
-  else {
-    skyline(el.querySelector('.village canvas'), site)
-    drawPeople(el, site)
-  }
+  else skyline(el.querySelector('.village canvas'), site)
 }
 function roadMap(g, i) {
   const r = roads[i],
@@ -202,7 +196,7 @@ export function townPanel(g, which, notice = '') {
   const ledger = `<div class="roadLedger" role="status"><span>${notice}</span><b>${g.gold}g</b></div>`
   if (which.startsWith('talk-')) {
     const i = Number(which.at(-1))
-    const content = `<div class="speaker">${image(i)}<div><b>${r.folk[i]}</b><small>${[r.trade, r.inn, r.office][i]}</small></div></div>`
+    const content = `<div class="speaker">${image(r.folk[i])}<div><b>${r.folk[i]}</b><small>${[r.trade, r.inn, r.office][i]}</small></div></div>`
     return [
       [r.trade, r.inn, r.office][i],
       content +

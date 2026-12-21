@@ -1,7 +1,7 @@
 import { place, region, roads, townState, contract } from './roads.js'
 import { purchase, liftLabel } from './campaign.js'
 import { village, street, walk, route, nearby } from './village.js'
-import { town, townPanel, drawPeople, promptStreet } from './town.js'
+import { town, townPanel, promptStreet } from './town.js'
 import { inventory } from './inventory.js'
 import { stats, points, newGearCount } from './equipment.js'
 import { roomAt, chambers } from './generate.js'
@@ -480,7 +480,7 @@ function show(which, notice) {
   } else {
     title = which === 'won' ? 'You Escaped' : 'You Died'
     content =
-      picture(which === 'won' ? 'knight' : 'bones') +
+      picture(which === 'won' ? roleOf(g.hero).icon : 'bones') +
       '<p>' +
       (which === 'won'
         ? 'You broke the curse of the Undercrypt.'
@@ -497,7 +497,6 @@ function show(which, notice) {
   modal.innerHTML = (head ? button('close', '×', 'exit') : '') + '<h2>' + title + '</h2>' + content
   if (g.road) {
     modal.style.setProperty('--local', region(g).color)
-    drawPeople(modal, g.road.site)
   }
   if (!modal.open) modal.showModal()
   if (which === 'map') drawMap($('#atlas'), g, true)

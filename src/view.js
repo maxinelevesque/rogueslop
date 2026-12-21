@@ -1,9 +1,8 @@
 import { buildStreets } from './streets.js'
 import { roads } from './roads.js'
-import { denizens } from './denizens.js'
 import { labels, obscured, visionRange } from './survival.js'
 import { findIcon } from './catalog.js'
-import { looks, portrait as paintCreature } from './creatures.js'
+import { looks } from './creatures.js'
 import { paintIcon } from './item-art.js'
 import { stainedGlass, shaft, border, cobweb } from './ornaments.js'
 import { sorcery } from './sorcery.js'
@@ -21,10 +20,7 @@ async function textures() {
   const names = [
     'floor',
     'stone',
-    'slime',
-    'skeleton',
-    'eye',
-    'bat',
+    ...Object.keys(looks),
     'candles',
     'bones',
     'crystal',
@@ -46,7 +42,6 @@ async function textures() {
   })
   const t = {
     ...roomTextures(),
-    ...denizens(),
     ration: canvasMap(16, 16, (c) => paintIcon(c, 'ration', '#ed923b', '#9d472b')),
     coffer: canvasMap(16, 16, (c) => paintIcon(c, 'coffer', '#ef8fff', '#6528ac')),
     glass: stainedGlass(),
@@ -59,7 +54,6 @@ async function textures() {
     banner: standard(),
     fire: fireFrames(),
   }
-  for (const type of Object.keys(looks)) t[type] = paintCreature(type)
   for (const name of ['weapon', 'armor', 'boots', 'ring', 'helm', 'amulet', 'quiver'])
     t['item-' + name] = canvasMap(16, 16, (c) => paintIcon(c, name, '#ffc155', '#92264c'))
   roads.forEach(
@@ -93,31 +87,7 @@ async function textures() {
   return t
 }
 const pi = Math.PI
-const dimensions = {
-  thief: [1.67, 0],
-  beetle: [1.54, 0],
-  adder: [1.5, 0],
-  seer: [2.15, 0.55],
-  slime: [1.54, 0],
-  bat: [1.23, 1.69],
-  eye: [1.66, 0.75],
-  skeleton: [2.21, 0],
-}
-const colors = {
-  thief: 0xffc43d,
-  beetle: 0xff6726,
-  adder: 0x21ffbd,
-  seer: 0xff5495,
-  slime: 0x61ff21,
-  bat: 0xd744fc,
-  eye: 0xff1853,
-  skeleton: 0xffb470,
-}
 const species = Object.keys(monsters)
-for (const [type, [height, hover, color]] of Object.entries(looks)) {
-  dimensions[type] = [height, hover]
-  colors[type] = parseInt(color.slice(1), 16)
-}
 const lerp = T.MathUtils.lerp
 const vec = () => new T.Vector3()
 const ndc = (v) => ({ x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * innerHeight })
@@ -287,18 +257,18 @@ export async function createView(canvas, g, settings) {
       scene.add(b)
     }
   }
+  function likeness(unit) {
+    return unit.boss ? roads[g.road?.site ?? 0].guardianArt : unit.type
+  }
   function spawn(unit) {
-    const map = tex[unit.type]
-    const [height, floating] = dimensions[unit.type]
-    const h = unit.boss ? 2.95 : height * (unit.elite ? 1.18 : 1),
-      w = (map.image.width / map.image.height) * h
+    const map = tex[likeness(unit)]
     const model = new T.Mesh(
       new T.PlaneGeometry(1, 1).translate(0, 0.5, 0),
       new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.12, depthWrite: false }),
     )
-    model.position.set(unit.x * TILE, floating, unit.z * TILE)
+    model.position.set(unit.x * TILE, 0, unit.z * TILE)
     const shadow = new T.Mesh(
-      new T.PlaneGeometry(w * 1.26, w * 0.6),
+      new T.PlaneGeometry(1.26, 0.6),
       new T.MeshBasicMaterial({
         map: tex.shadow,
         color: 0x06000e,
@@ -314,7 +284,7 @@ export async function createView(canvas, g, settings) {
     tag.firstChild.textContent = nameOf(unit)
     document.querySelector(unit.boss ? '#location' : '#labels').append(tag)
     scene.add(model, shadow)
-    return { unit, model, shadow, tag, w, h, floating, hit: 0, attack: 0, dying: false }
+    return { unit, model, shadow, tag, hit: 0, attack: 0, dying: false }
   }
   function disposeCharacter(c) {
     scene.remove(c.model, c.shadow)
@@ -497,12 +467,19 @@ export async function createView(canvas, g, settings) {
       const hidden = obscured(g, u)
       const chest = hidden && u.disguised
       m.visible = s.visible = distance(g, u) <= range && (!hidden || !!chest)
-      const mask = g.visions && !u.boss ? species[(g.turn + u.uid * 13) % species.length] : u.type
-      m.material.map = chest ? tex.chest : tex[mask]
-      const label = mask !== u.type ? '???' : nameOf(u)
+      const real = likeness(u)
+      const mask = g.visions && !u.boss ? species[(g.turn + u.uid * 13) % species.length] : real
+      const map = chest ? tex.chest : tex[mask]
+      // Refit both the silhouette and its shadow on reveals, polymorphs and visions.
+      const [height, hover] = looks[mask]
+      const h = chest ? 1.05 : height * (u.elite ? 1.18 : 1)
+      const w = (map.image.width / map.image.height) * h
+      const floating = chest ? 0 : hover
+      m.material.map = map
+      const label = mask !== real ? '???' : nameOf(u)
       if (tag.firstChild.textContent !== label) tag.firstChild.textContent = label
       const phase = motion() && !u.frozen ? t * 3 + u.uid * 1.7 : 0
-      const fly = c.floating > 0,
+      const fly = floating > 0,
         jelly = u.type === 'slime'
       const breath = Math.sin(phase) * (jelly ? 0.035 : 0.012)
       const lunge = motion() ? Math.sin(pi * c.attack) * 0.53 : 0
@@ -512,12 +489,12 @@ export async function createView(canvas, g, settings) {
       c.z = lerp(c.z ?? m.position.z, u.z * TILE, k)
       const dx = g.x - u.x,
         dz = g.z - u.z
-      m.position.set(c.x + lunge * dx, c.floating + (fly ? 0.137 * Math.sin(phase) : 0), c.z + lunge * dz)
+      m.position.set(c.x + lunge * dx, floating + (fly ? 0.137 * Math.sin(phase) : 0), c.z + lunge * dz)
       m.rotation.order = 'YXZ'
       m.rotation.y = camera.rotation.y
       m.rotation.z = motion() ? Math.sin(phase) * (fly ? 0.061 : 0.01) + Math.sin(c.hit * pi * 3) * 0.09 : 0
-      m.scale.set(c.w * (1 - breath) * factor, c.h * (1 + breath) * factor, 1)
-      if (chest) m.scale.set((tex.chest.image.width / tex.chest.image.height) * 1.05, 1.05, 1)
+      m.scale.set(w * (1 - breath) * factor, h * (1 + breath) * factor, 1)
+      s.scale.setScalar(w)
       m.material.color.set(chest ? 0xffffff : u.frozen ? 0x72eaff : u.elite ? 0xffbe65 : 0xffffff)
       if (c.hit > 0.4) m.material.color.multiplyScalar(2.5)
       s.position.set(c.x, 0.046, c.z)
@@ -678,9 +655,9 @@ export async function createView(canvas, g, settings) {
       if (c && fx.kind === 'hit') {
         c.hit = 1
         const point = c.model.position.clone()
-        point.y += c.h * 0.6
+        point.y += c.model.scale.y * 0.6
         targets.push(point.clone())
-        if (motion()) burst(point, colors[c.unit.type], list[0]?.kind === 'goldstorm')
+        if (motion()) burst(point, looks[likeness(c.unit)][2], list[0]?.kind === 'goldstorm')
         const { x, y } = ndc(point.project(camera))
         if (motion() && !settings.thirdPerson) impact(list[0]?.kind, x, y)
         if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) continue
@@ -708,8 +685,7 @@ export async function createView(canvas, g, settings) {
     effects,
     inspect,
     creatureImage(type) {
-      const image = tex[type].image
-      return image.toDataURL?.() || image.src
+      return tex[type].image.src
     },
     dress,
     preview,

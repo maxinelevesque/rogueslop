@@ -2,7 +2,7 @@ import * as T from 'three'
 import { TILE } from './camera.js'
 import { random } from './generate.js'
 import { roads } from './roads.js'
-import { complexion } from './landscape.js'
+import { costume } from './residents.js'
 
 // Batch the masonry, cobbles and foliage into a handful of instanced draws.
 // The towns share the dungeon camera, party model and movement queue.
@@ -359,39 +359,15 @@ export function buildStreets(scene, plan, site, tex) {
   batch(group, new T.ConeGeometry(1, 1, 5), roofsAndTrees)
   for (let i = 0; i < 3; i++) {
     const { x, z } = plan.stops[i]
-    const { skin, hair } = complexion(site * 3 + i)
-    const outfit = [roofs[1], '#bc4852', roofs[0]][i]
-    const body = []
-    const add = (x, y, z, w, h, d, tint) => body.push([x, y, z, w, h, d, tint, 0, 0])
-    for (const s of [-1, 1]) {
-      add(s * 0.19, 0.18, 0, 0.3, 0.36, 0.44, dark)
-      add(s * 0.45, 1, 0, 0.24, 0.61, 0.36, outfit)
-      add(s * 0.45, 0.68, 0, 0.22, 0.23, 0.28, skin)
-    }
-    add(0, 0.79, 0, 0.73, 1.04, 0.52, outfit)
-    add(0, 0.84, 0, 0.77, 0.14, 0.56, oak)
-    add(0, 0.84, 0.31, 0.21, 0.17, 0.08, gold)
-    add(0, 1.29, 0, 0.87, 0.16, 0.61, color)
-    add(0, 1.7, 0, 0.72, 0.72, 0.61, skin)
-    add(0, 2, 0, 0.83, 0.25, 0.69, hair)
-    add(0, 1.71, -0.27, 0.81, 0.62, 0.25, hair)
-    for (const s of [-1, 1]) {
-      add(s * 0.17, 1.72, 0.324, 0.095, 0.13, 0.06, dark)
-      add(s * 0.37, 1.92, 0, 0.13, 0.39, 0.64, hair)
-      if (i === 1) add(s * 0.42, 1.62, 0.12, 0.14, 0.81, 0.21, hair)
-    }
-    if (i !== 1) {
-      add(0, 2.11, 0, 1.06, 0.12, 0.85, roofs[0])
-      add(0, 2.25, 0, 0.73, 0.24, 0.63, color)
-      if (i === 2) {
-        add(0, 2.46, 0, 0.49, 0.25, 0.48, roofs[1])
-        add(0.1, 2.65, 0, 0.32, 0.16, 0.34, gold)
-        if (!(site % 2)) add(0, 1.42, 0.33, 0.58, 0.32, 0.14, hair)
-      }
-    }
-    const m = batch(group, new T.BoxGeometry(), body)
-    m.position.set(x * TILE, 0, z * TILE)
-    people.push(m)
+    const { body, head, height, build } = costume(roads[site].folk[i])
+    const root = new T.Group()
+    root.position.set(x * TILE, 0, z * TILE)
+    root.scale.set(0.065 * build, 0.065 * height, 0.065 * build)
+    group.add(root)
+    batch(root, new T.BoxGeometry(), body)
+    const face = batch(root, new T.BoxGeometry(), head)
+    face.position.y = 26
+    people.push({ root, face })
     const shadow = new T.Mesh(
       new T.PlaneGeometry(1.98, 1.44),
       new T.MeshBasicMaterial({ map: tex.shadow, transparent: true, color: dark, depthWrite: false }),
@@ -402,16 +378,21 @@ export function buildStreets(scene, plan, site, tex) {
   }
   return {
     update(t, hero) {
-      for (const [i, m] of people.entries()) {
-        m.scale.y = 1 + 0.018 * Math.sin(2 * t + i)
-        m.rotation.y = Math.atan2(hero.x - m.position.x, hero.z - m.position.z)
+      for (const [i, { root, face }] of people.entries()) {
+        root.rotation.y = Math.atan2(hero.x - root.position.x, hero.z - root.position.z)
+        face.position.y = 26 + 0.16 * Math.sin(t * 2 + i)
+        face.rotation.y = 0.08 * Math.sin(t * 1.4 + i)
+        face.rotation.z = 0.035 * Math.sin(t * 1.8 + i * 2)
       }
       for (const [i, s] of spinners.entries()) s.rotation.z = t * (i ? -0.32 : 0.18)
       for (const [i, s] of lights.entries()) s.material.opacity = 0.65 + 0.08 * Math.sin(3 * t + i)
     },
     pick(ray) {
-      const hit = ray.intersectObjects(people, false)[0]
-      return hit ? people.indexOf(hit.object) : -1
+      const hit = ray.intersectObjects(
+        people.map((p) => p.root),
+        true,
+      )[0]
+      return hit ? people.findIndex((p) => p.root === hit.object.parent) : -1
     },
     dispose() {
       group.removeFromParent()

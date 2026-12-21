@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
+import { looks } from '../src/creatures.js'
+import { classes } from '../src/saves.js'
+import { roads } from '../src/roads.js'
 
 for (const name of ['index.html', 'main.js', 'style.css', 'three-LICENSE.txt', 'assets/title.png']) {
   assert.ok((await stat('dist/' + name)).size > 0, 'Empty build file ' + name)
@@ -16,7 +19,10 @@ assert.ok(!markup.includes('./style.css') && !html.includes('src="./main.js"'), 
 const embedded = html.match(/<script type="application\/json" id="embedded-art">([\s\S]+?)<\/script>/)
 assert.ok(embedded, 'Missing offline artwork')
 const art = JSON.parse(embedded[1])
-for (const name of ['stone', 'floor', 'knight', 'slime']) {
-  assert.match(art[name], /^data:image\/png;base64,/)
+const heroes = classes.map((c) => c.icon)
+const residents = roads.flatMap((r) => r.folk.map((name) => name.toLowerCase()))
+for (const name of ['stone', 'floor', 'knight', ...Object.keys(looks), ...heroes, ...residents]) {
+  assert.match(art[name], /^data:image\/png;base64,/, name)
+  assert.ok((await stat('dist/assets/' + name + '.png')).size > 0, name)
 }
 console.log('Web files and embedded offline assets verified.')
