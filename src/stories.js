@@ -169,7 +169,7 @@ export function tale(g, i, btn, journal = false) {
     content +=
       btn('reply-' + i + '-friend', story.answer[i] + ' · +1 renown', 'tab') +
       btn('reply-' + i + '-tip', 'Ask for a tip · +6g', 'tab')
-  if (i === 0) {
+  if (i === 0 && (bond || journal)) {
     content += '<strong>' + story.title + '</strong>'
     if (s.choice)
       content +=

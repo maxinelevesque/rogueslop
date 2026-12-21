@@ -1113,3 +1113,15 @@
 .inventory .note button {
   padding-inline: 12px;
 }
+
+.branchChoice {
+  display: grid;
+  gap: .5rem;
+  background: linear-gradient(110deg, #311e41, #19102d);
+  border: 1px solid #866184;
+  padding: .65rem;
+  margin: .6rem 0;
+  color: #ffe4a4;
+  font-size: 1.21rem;
+}
+.branchChoice button { width: 100%; min-height: 46px; white-space: normal; }

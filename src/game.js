@@ -262,6 +262,7 @@ function attack(g, u, bolt, fx) {
   const damage = Math.max(1, (bolt ? s.magic : s.power) + bonus - resist)
   if (crit || bonus)
     log(g, (crit ? 'Critical hit! ' : '') + (bonus ? 'Shatter +' + bonus + '!' : ''), 'ice')
+  if (!bolt && g.artifact === 1) u.burning = Math.max(2, u.burning || 0)
   hurt(g, u, crit ? damage * 2 : damage, fx, crit)
   if (g.road && !bolt && u.hp <= 0 && g.hero.role === 'Reaver') g.hp = Math.min(s.maxHp, g.hp + 2)
 }
@@ -297,7 +298,7 @@ function hurt(g, u, damage, fx, crit = false) {
     log(g, 'Recovered ' + u.stolen + ' stolen gold.', 'gold')
   }
   g.hp = Math.min(s.maxHp, g.hp + s.leech)
-  g.mp = Math.min(s.maxMp, g.mp + s.siphon)
+  g.mp = Math.min(s.maxMp, g.mp + s.siphon + (g.artifact === 2 && u.frozen ? 3 : 0))
   g.kills++
   log(g, nameOf(u) + ' slain! +' + xp + ' XP', 'gold')
   fx.push({ kind: 'kill', uid: u.uid, x: u.x, z: u.z })

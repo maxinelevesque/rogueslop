@@ -36,6 +36,7 @@ import {
   pouchSize,
 } from './survival.js'
 import { vials, wands, findIcon, ringPowers, weaponType } from './catalog.js'
+import { paths, specialise, artifacts, pacts } from './workshop.js'
 import { giftsFor, log, supplies } from './game.js'
 import { icon } from './item-art.js'
 import { spriteURL } from './assets.js'
@@ -278,6 +279,27 @@ function consumables(g, s) {
 
 function training(g) {
   const available = points(g)
+  const branches = Object.entries(paths)
+    .filter(([key]) => g.talents[key] === 3)
+    .map(([key, options]) => {
+      const chosen = g.paths?.[key]
+      return (
+        '<div class="branchChoice"><b>' +
+        talents[key].name +
+        ' · ' +
+        (chosen == null ? 'Choose one for this run' : options[chosen][0]) +
+        '</b>' +
+        (chosen == null
+          ? options
+              .map(([name, bonus], i) =>
+                btn('path:' + key + '.' + i, name + ' · ' + format(bonus), 'primaryGear'),
+              )
+              .join('')
+          : '<small>' + format(options[chosen][1]) + '</small>') +
+        '</div>'
+      )
+    })
+    .join('')
   return `<div class="training"><div class="sectionHead">Train talents <span>${available} point${available === 1 ? '' : 's'} available</span></div>
     <div class="trainingHint">Earn one point per level. Reach rank 3 to unlock mastery.</div>
     <div class="paths">${Object.entries(talents)
@@ -288,6 +310,14 @@ function training(g) {
         ${btn('learn:' + key, n === 3 ? 'Max' : 'Train', 'primaryGear', !available || n === 3)}</section>`
       })
       .join('')}</div>
+    ${branches}
+    ${
+      g.road
+        ? `<div class="sectionHead">Workshop <span>${g.shards || 0} ◆</span></div>
+    <div class="trainingHint">${g.artifact != null ? artifacts[g.artifact][0] + ' · ' + artifacts[g.artifact][1] : 'Visit a market to craft and attune an artifact.'}
+    ${g.pact != null ? '<p>' + pacts[g.pact][0] + ' · ' + pacts[g.pact][1] + '</p>' : ''}</div>`
+        : ''
+    }
     <div class="sectionHead">Relics <span>Permanent for this run</span></div>
     <div class="keepsakes">${giftsFor(g)
       .map(
@@ -432,7 +462,13 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
       return
     }
     let focus
-    if (cmd === 'page') {
+    if (cmd === 'path') {
+      const result = specialise(g, id)
+      if (!result) return
+      log(g, result, 'gold')
+      notice = result
+      save()
+    } else if (cmd === 'page') {
       tab = id
       detail = false
       focus = 'page:' + id
@@ -484,6 +520,7 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
         'pin',
         'forge',
         'learn',
+        'path',
         'offer',
         'cancel',
         'filter',

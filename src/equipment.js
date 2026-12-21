@@ -1,5 +1,6 @@
 // Permanent gains (including old saves) stay on the hero. Equipment is always
 // calculated from the items currently worn, never added to the saved base twice.
+import { artifacts, paths, pacts } from './workshop.js'
 import { regionSeed, rank } from './roads.js'
 import { random } from './generate.js'
 import { arms, ringPowers } from './catalog.js'
@@ -107,6 +108,8 @@ export const houses = {
   },
 }
 const heirlooms = {
+  Ranger: ['Kestrel bow', 'thorn', 'crit', 6],
+  Oracle: ['Star reliquary', 'moon', 'maxMp', 2],
   Knight: ['Oathkeeper', 'thorn', 'medicine', 3],
   Arcanist: ['Pale Comet', 'moon', 'shatter', 2],
   Reaver: ['Twin Embers', 'ember', 'leech', 1],
@@ -160,6 +163,7 @@ export function provision(g) {
   provisionSurvival(g)
   if (Array.isArray(g.gear)) return g
   const role = g.hero.role
+  if (role === 'Ranger') g.arrows = 16
   const house = heirlooms[role][1]
   const other = { ember: 'moon', moon: 'thorn', thorn: 'ember' }[house]
   const initial = (id, slot, house) => ({ id, slot, house, floor: 1, rank: 0, tier: 0, mods: [] })
@@ -216,6 +220,7 @@ function add(target, bonuses, factor = 1) {
 }
 export function stats(g, equipment = g.worn) {
   const result = Object.fromEntries(Object.keys(attributes).map((k) => [k, 0]))
+  if (g.hero?.role === 'Oracle') result.siphon = 1
   const pieces = { ember: 0, moon: 0, thorn: 0 }
   const { power, magic, maxHp, maxMp } = g
   Object.assign(result, { power, magic, maxHp, maxMp, pieces })
@@ -232,6 +237,9 @@ export function stats(g, equipment = g.worn) {
     add(result, perk, g.talents[key])
     if (g.talents[key] === 3) add(result, mastery)
   }
+  for (const [tree, index] of Object.entries(g.paths || {})) add(result, paths[tree][index][1])
+  if (g.artifact != null) add(result, artifacts[g.artifact][2])
+  if (g.pact != null) add(result, pacts[g.pact][2])
   if (g.road) {
     if (g.road.towns[1].choice === 'self') result.power += 2
     if (g.road.towns[2].choice === 'self') result.magic += 2

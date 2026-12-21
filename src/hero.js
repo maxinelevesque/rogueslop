@@ -6,7 +6,9 @@ import { houses, slots, worn } from './equipment.js'
 // Sculpt in small, whole pixel units. Bake a palette and directional shading
 // into one mesh per joint, so the detail costs no extra draw calls.
 export function heroModel({ role, dye }, run) {
-  const mage = role === 'Arcanist',
+  const oracle = role === 'Oracle',
+    ranger = role === 'Ranger'
+  const mage = role === 'Arcanist' || oracle,
     rogue = role === 'Reaver'
   const [, cloth, fold] = dyes[dye]
   const kit = {}
@@ -125,7 +127,18 @@ export function heroModel({ role, dye }, run) {
       block(arm, 0, -6.9, -1.3, 4.6, 1.3, 4.9, gold)
       block(arm, s * 2.5, -6.9, -1.3, 1, 2.3, 2.3, ring.color, 0, 0.785)
     }
-    if (s > 0 || rogue) {
+    if (ranger && s < 0 && !kit.weapon) {
+      const bow = joint(arm, -1.7, -5.9, -1.6)
+      bow.rotation.y = 0.64
+      block(bow, 0, 0, 0, 1.55, 6, 1.44, bronze)
+      for (const k of [-1, 1]) {
+        block(bow, 0, k * 3, 0, 1.74, 1, 1.74, gold)
+        block(bow, 1, k * 5.4, 0, 1.14, 5.7, 1.12, '#c68139', -k * 0.41)
+        block(bow, 3.12, k * 9.1, 0, 1.07, 3.63, 1.24, gold, -k * 0.81)
+        block(bow, 4.19, k * 10.46, 0, 1.14, 1.49, 1.21, shine)
+      }
+      block(bow, 4.18, 0, 0, 0.23, 21, 0.21, silver)
+    } else if (s > 0 || rogue) {
       const weapon = joint(arm, s * 1.7, -7.3, -2.2)
       weapon.rotation.z = -s * (staff ? 0.105 : 0.41)
       weapon.rotation.x = staff ? -0.14 : -0.73
@@ -219,12 +232,24 @@ export function heroModel({ role, dye }, run) {
     block(head, s * 4.9, 4.1, -1.9, 1.4, 6, 6.1, mage || rogue ? cloth : edge)
     block(head, s * 4.65, 6.6, 1.4, 1.2, 1, 5.8, gold)
     block(head, s * 5.6, 5, -1, 1, 2.5, 2.5, bronze)
-    if (!mage && !rogue) {
+    if (!mage && !rogue && !ranger) {
       block(head, s * 2.7, 2.2, -4.9, 3.8, 2.85, 1, edge, s * 0.16)
       for (let i = 0; i < 3; i++)
         block(head, s * (1.5 + i * 1.15), 2.05 + i * 0.18, -5.43, 0.56, 2.23, 0.28, ink)
       block(head, s * 2.84, 3.77, -5.54, 4.74, 0.48, 0.46, gold, s * 0.15)
     }
+  }
+  if (ranger) {
+    const quiver = joint(torso, 5.35, 17, 6.82)
+    quiver.rotation.z = -0.33
+    block(quiver, 0, 0, 0, 5.4, 12, 4.3, '#683339')
+    for (const y of [-5, 4, 5.85]) block(quiver, 0, y, 0, 5.85, 0.85, 4.63, gold)
+    for (const i of [-1, 0, 1]) {
+      block(quiver, i * 1.65, 9, 0, 0.54, 7 + i, 1, shine)
+      block(quiver, i * 1.65, 11.36 + i, 0, 1.2, 3, 1.41, i ? silver : cloth, -0.21)
+    }
+    block(torso, 0, 16.11, -4.6, 13, 1.81, 0.87, bronze, 0.55)
+    block(torso, 2.6, 17.68, -5.3, 2, 2, 0.65, shine, 0.785)
   }
   if (kit.helm) {
     const { color, shade } = kit.helm
@@ -246,6 +271,60 @@ export function heroModel({ role, dye }, run) {
       }
     }
     block(head, 0, 11.3, 0, 3, 3, 10, color, 0.785)
+  } else if (oracle || ranger) {
+    const trim = oracle ? '#38265c' : '#294523'
+    block(head, 0, 7.96, 0, 11.45, 3.59, 10.67, cloth)
+    block(head, 0, 9.95, 0.25, 8.86, 2.61, 9.58, cloth)
+    block(head, 0, 11.24, 1.1, 5.64, 1.56, 7.65, fold)
+    for (const a of [-1, 1]) {
+      block(head, a * 4.82, 3.76, 0.1, 2.6, 9.28, 10.2, cloth, a * 0.13)
+      block(head, a * 4.82, 2.52, -5.13, 1, 7.98, 0.68, gold, a * 0.17)
+      block(head, a * 2.72, 7.07, -5.55, 5.65, 1.05, 0.85, gold, -a * 0.29)
+      block(head, a * 3.58, 5.34, 4.73, 3.76, 8.93, 2.26, fold, -a * 0.21)
+      block(head, a * 2.16, 4.08, 5.93, 5.57, 0.86, 0.71, gold, a * 0.73)
+      block(torso, a * 3.49, 20.7, -4.13, 7.97, 3.76, 3, oracle ? trim : bronze, a * 0.48)
+      block(torso, a * 3.49, 22.4, -5.48, 7.5, 0.7, 1, oracle ? gold : fold, a * 0.48)
+    }
+    block(head, 0, 7.86, -5.93, 2.94, 2.94, 1.1, gold, 0.785)
+    block(head, 0, 7.86, -6.59, 1.86, 1.86, 0.54, oracle ? eye : trim, 0.785)
+    if (oracle) {
+      for (const a of [-1, 1])
+        for (let i = 0; i < 6; i++) {
+          const theta = i * 0.38
+          block(
+            head,
+            a * 5.45 * Math.sin(theta),
+            14.8 - 3.75 * Math.cos(theta),
+            -2,
+            2.53 - 0.21 * i,
+            1.61 - 0.16 * i,
+            1.66,
+            gold,
+            a * theta,
+          )
+        }
+      block(head, 0, 11.52, -2, 2.35, 2.35, 2.14, '#be5aee', 0.785)
+      for (let i = -2; i <= 2; i++)
+        block(cloak, i * 2.15, -12 + Math.abs(i) * 0.64, 2.34, 1, 1, 0.78, gold, 0.785)
+    } else {
+      for (let i = 0; i < 7; i++) {
+        block(
+          head,
+          -3.5 - i * 0.85,
+          7.46 + i,
+          -3.04,
+          2.21 - i * 0.14,
+          2.32,
+          1.36,
+          i % 2 ? gold : shine,
+          0.68,
+        )
+        block(head, -3.72 - i * 0.85, 7.23 + i, -3.93, 0.37, 1.68, 0.47, bronze, 0.68)
+      }
+      block(head, -4.44, 7, -4.34, 2.9, 2.9, 2.4, gold, 0.785)
+      block(head, -4.44, 7, -5.56, 1.84, 1.84, 1.63, '#b455df', 0.785)
+      block(head, 0, 1.1, -4.64, 9.58, 2.86, 1.62, '#7e4433')
+    }
   } else if (mage) {
     for (const [y, w, x, c] of [
       [8, 16, 0, dark],

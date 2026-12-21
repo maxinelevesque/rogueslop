@@ -26,7 +26,7 @@ export function fire(g, action, fx, { targets, hurt, log, clear, distance }, uid
     const landing = { x: u.x, z: u.z }
     if (mode === 'shoot') {
       g.arrows--
-      hurt(g, u, 6 + Math.floor(stats(g).power / 2), fx)
+      hurt(g, u, 6 + Math.floor(stats(g).power / 2) + (g.hero.role === 'Ranger' ? 4 : 0), fx)
       log(g, 'Arrow loosed. ' + g.arrows + ' left.', 'gold')
     } else {
       g.gear.splice(g.gear.indexOf(weapon), 1)

@@ -1,5 +1,6 @@
 import { atLandmark, invokeLabel, terrainHint } from './regions.js'
 import { place, region, roads, townState, contract } from './roads.js'
+import { craft, pacts } from './workshop.js'
 import { crossing, travelChoice, respond } from './stories.js'
 import { purchase, liftLabel } from './campaign.js'
 import { village, street, walk, route, nearby } from './village.js'
@@ -313,6 +314,8 @@ function show(which, notice) {
   let title, content
   const head = screen === 'home' || g.status === 'play'
   if (
+    which === 'workshop' ||
+    which.startsWith('pledge-') ||
     which.startsWith('talk-') ||
     which.startsWith('crossing-') ||
     ['journal', 'lift-list', 'homecoming', 'retirement'].includes(which) ||
@@ -614,7 +617,7 @@ function preview() {
   const c = roleOf(draft)
   if (!$('#roles').childElementCount)
     $('#roles').innerHTML = classes
-      .map((item, i) => button('role-' + i, picture(item.icon) + item.name, 'role'))
+      .map((item, i) => button('role-' + i, picture(item.icon) + '<span>' + item.name + '</span>', 'role'))
       .join('')
   if (!$('#dyes').childElementCount)
     $('#dyes').innerHTML = dyes
@@ -637,7 +640,7 @@ function preview() {
   ]) {
     Array.from($('#' + id).children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === active)))
   }
-  $('#specialty').textContent = c.title
+  $('#specialty').textContent = c.name + ' · ' + c.title
   $('#attributes').innerHTML = [
     ['HP', c.hp],
     ['MP', c.mp],
@@ -773,6 +776,19 @@ function input(action, uid) {
       sounds.play('click')
       return show(action)
     }
+    if (action === 'workshop' || (cmd === 'pledge' && g.pact == null && pacts[n])) return show(action)
+    if (['mix', 'attune', 'oath'].includes(cmd)) {
+      if (cmd === 'oath' ? panel !== 'pledge-' + n : panel !== 'workshop') return
+      const result = craft(g, cmd, n)
+      if (!result) return
+      log(g, result, 'gold')
+      save()
+      sounds.play('level')
+      const top = modal.scrollTop
+      show('workshop', result)
+      modal.scrollTop = top
+      return
+    }
     if (cmd === 'reply' && panel === 'talk-' + n) {
       const result = respond(g, n, action.split('-')[2])
       if (result) {
@@ -821,8 +837,13 @@ function input(action, uid) {
     if (cmd === 'create') return create(i)
     if (cmd === 'spin') return view.spin(num === 'left' ? -1 : 1)
     if (cmd === 'role' || cmd === 'dye') {
-      if (cmd === 'role') draft.role = classes[i].name
-      else draft.dye = i
+      if (cmd === 'role') {
+        draft.role = classes[i].name
+        if (!draft.customDye) draft.dye = [0, 1, 0, 3, 5][i]
+      } else {
+        draft.dye = i
+        draft.customDye = true
+      }
       return preview()
     }
   }

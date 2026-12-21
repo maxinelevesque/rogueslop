@@ -5,7 +5,15 @@ import { provision } from './equipment.js'
 // Keep the whole ledger in one atomic localStorage write. A failed write leaves
 // the last good save on disk and the new run available in this tab.
 export const classes = [
-  { name: 'Knight', hp: 30, mp: 12, power: 6, magic: 9, icon: 'vanguard', title: 'Balanced blade and spell' },
+  {
+    name: 'Knight',
+    hp: 30,
+    mp: 12,
+    power: 6,
+    magic: 9,
+    icon: 'vanguard',
+    title: 'Balanced blade and spell',
+  },
   {
     name: 'Arcanist',
     hp: 24,
@@ -23,6 +31,24 @@ export const classes = [
     magic: 7,
     icon: 'reaver',
     title: 'Melee kills restore 2 HP',
+  },
+  {
+    name: 'Ranger',
+    hp: 28,
+    mp: 11,
+    power: 7,
+    magic: 8,
+    icon: 'ranger',
+    title: '16 arrows · +4 bow damage',
+  },
+  {
+    name: 'Oracle',
+    hp: 26,
+    mp: 16,
+    power: 5,
+    magic: 10,
+    icon: 'oracle',
+    title: 'True sight · +1 MP per kill',
   },
 ]
 export const dyes = [

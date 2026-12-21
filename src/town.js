@@ -12,6 +12,7 @@ import {
   quest,
   retireValue,
 } from './roads.js'
+import { workshop } from './workshop.js'
 import { stories, tale, crossing, standing } from './stories.js'
 import { market, stock, commission, localPrice } from './campaign.js'
 import { stats } from './equipment.js'
@@ -195,6 +196,8 @@ export function townPanel(g, which, notice = '') {
   const r = region(g),
     s = townState(g),
     site = g.road.site
+  if (which === 'workshop' || which.startsWith('pledge-'))
+    return workshop(g, b, notice, which === 'workshop' ? undefined : Number(which.split('-')[1]))
   if (which.startsWith('crossing-')) {
     const n = Number(which.split('-')[1])
     const { name, text, offer } = crossing(g, n)
@@ -213,6 +216,7 @@ export function townPanel(g, which, notice = '') {
       [r.trade, r.inn, r.office][i],
       content +
         ledger +
+        (i === 0 ? b('workshop', 'Workshop · ' + (g.shards || 0) + ' shards', 'tab') : '') +
         '<details class="hearth" ' +
         (notice && notice.startsWith('◆') ? 'open' : '') +
         '><summary>Conversation · ' +
