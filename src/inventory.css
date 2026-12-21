@@ -1077,3 +1077,39 @@
     1.35rem/1 Pixel,
     monospace;
 }
+
+.leftRing {
+  width: 100%;
+  font-size: var(--copy, 1.2rem);
+  min-height: 44px;
+  color: #f7d69b;
+  background: #352148;
+  border: 1px solid #745886;
+  margin-top: 8px;
+}
+.note {
+  grid-column: 1/-1;
+}
+.note summary {
+  color: #f4d697;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 0;
+}
+.note > div {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.note input {
+  background: #201631;
+  min-width: 0;
+  flex: 1;
+  font: inherit;
+  border: 1px solid #996fb1;
+  color: var(--cream);
+  padding: 6px;
+}
+.inventory .note button {
+  padding-inline: 12px;
+}

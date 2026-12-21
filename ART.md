@@ -83,3 +83,7 @@ The entire LEFT 43 percent should be deeply shadowed midnight indigo, cool and q
 ### Survival sprites
 
 The Gilt Jackal, Glass Adder, Rust Maw and Ash Seer use original mirrored pixel masks and custom palettes in [denizens.js](src/denizens.js). The food, colored scrolls and sealed coffers extend the original pixel patterns in [item-art.js](src/item-art.js). Vials use the existing ether pattern with new palettes. The inventory and WebGL scene draw from the same patterns. These additions require no external art or licenses.
+
+### Bestiary and field items
+
+The twenty additional creature portraits use original code-drawn silhouettes, pixel details and individual palettes in [creatures.js](src/creatures.js). Each 48 × 48 texture also illustrates the bestiary. The quiver extends [item-art.js](src/item-art.js) with an original 16 × 16 pattern. Wands, sealed rings and dropped equipment reuse the game's own inventory patterns. The magnifier is an inline SVG path in [main.js](src/main.js).

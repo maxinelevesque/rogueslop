@@ -1,6 +1,6 @@
 # Rogueslop • The Undercrypt
 
-A turn-based 3D dungeon crawler built with Three.js. Follow an animated hero in third person or switch to the first-person gauntlet and rune sword. Explore five floors with pixel-art enemies, magic and a synth soundtrack. All game assets are served locally.
+A turn-based 3D dungeon crawler built with Three.js. Follow an animated hero in third person or switch to the first-person gauntlet and rune sword. Descend five floors, steal the Heart of the Iris and fight your way back to daylight. Encounters, magic items and secret rooms change between expeditions. All game assets are served locally.
 
 ## Run locally
 
@@ -32,11 +32,13 @@ Select **New game** to name a hero, choose a class and pick one of six cloak col
 
 The previous single save appears in slot one with the original stats, map and items intact. Older heroes receive the starter kit and credit for levels already earned. Starting a new hero fills an empty slot first. Replacing a slot requires confirmation and only takes effect when you enter the crypt. Death or victory ends that hero’s run.
 
+**Saved games → Hall of heroes** keeps the ten highest scores on this device. Score includes remaining gold, 12 points per kill, 150 per floor reached, 1,000 for the Heart and 2,500 for escaping. A later expedition can find the last fallen hero’s pack near where they died.
+
 ## Gear and talents
 
 Tap the portrait or press **I**. A number marks new loot and **!** indicates unspent talent points. Start with a class heirloom and two rings in your pack. Tap either ring to see stat changes just below its name. On a wide touchscreen, scroll through item details while keeping your place in the pack. A green number shows a gain and a red number shows a loss, including any set bonuses you would gain or break. Tap the figure to rotate it.
 
-Equip one weapon, helm, body piece, pair of boots, ring and amulet. Gear changes are free. Max health and mana increases give you room to heal or recharge. Removing the item caps your current pool at the new maximum. The **Stats** tab explains all attributes.
+Equip a weapon, helm, body piece, pair of boots, amulet and up to two rings. Choose **Wear on left hand** to fill the second ring slot. Both rings count toward sets and hunger. Found rings may grant regeneration, sustenance, searching, stealth, true sight or protection against strength drain. Gear changes are free. Max health and mana increases give you room to heal or recharge. Removing the item caps your current pool at the new maximum. The **Stats** tab explains all attributes.
 
 | Set | Two pieces | Four pieces, in addition |
 | --- | --- | --- |
@@ -48,6 +50,8 @@ Common gear has one main attribute. Enchanted, rare and mythic pieces roll one, 
 
 The first monster straight ahead drops armor. Look for a helm in the entry chest, weapons in forges, amulets in archives and boots in bat roosts. Elite guards in the Gilded Hoard drop at least rare gear, rising to mythic on floors four and five. Ironclad guards resist melee, Hexproof guards resist spells and Hollow guards drain mana.
 
+Weapons and armor can also roll a different base within a set. Daggers get 6 bonus damage when thrown. Maces ignore Ironclad resistance and spears reach three tiles. Longswords, two-handed swords and staves trade melee for magic or raw damage. Armor ranges from leather to plate. Drop unlocked spares on an empty tile or throw a spare weapon, then retrieve it near the impact.
+
 Each level grants a relic choice and a talent point. Train **Duelist** for critical hits, **Mystic** for damage against frozen targets, **Warden** for armor or **Alchemist** for stronger potions. Rank three unlocks a mastery bonus. Training lasts for the run. Try a Moonveil set with Mystic, then follow Frost Nova with a bolt against a frozen foe.
 
 **Supplies** holds healing potions, Moon Ether to refill mana, Cinder Bombs to hit nearby foes for 12 damage and Aegis Salt to absorb 8 damage. Valid uses cost a turn. You can also wait or spend 30 gold on Goldstorm here.
@@ -56,9 +60,14 @@ Each level grants a relic choice and a talent point. Train **Duelist** for criti
 
 Every paid turn uses one food, including waiting. A worn ring adds 25% and each bound item adds another 50%. You start with 100 food and one ration. Each vault key comes with another ration. Check bat roosts and moonwells for extra meals. At 50 food or less, eat from **Inventory → Supplies** for 70 food. The **Eat** shortcut appears at 35. At 15 you lose 2 melee damage. At zero you lose 1 HP per turn, even through a ward. Descending leaves your food unchanged.
 
-Step onto a vial, colored scroll, ration or sealed coffer. **Take** spends a turn and wakes enemies within six walking steps, even around corners. You can walk away and return later. The map remembers explored passages, with food in green and unusual finds in pink. Spending too long on one floor draws distant sleepers into the hunt.
+Tap the **magnifier** or press **X** for Field actions. The default pickup mode collects keys, purses, ordinary chests and room rewards as you walk. Switch **Pickup** to **Always ask** to leave even these untouched. The choice is saved per hero.
 
-- The pouch holds five vials and scrolls. Use a lens to identify one safely, or drink or read it to learn by experience. Colors change with each expedition. Your discovery journal remembers across floors and saves. Start with two lenses and find more in archives.
+Step onto a vial, scroll, wand, ration or sealed item. **Take** spends a turn and wakes enemies within six walking steps, even around corners. You can walk away and return later. The map remembers explored passages, with food in green and unusual finds in pink. Spending too long on one floor draws distant sleepers into the hunt.
+
+- The pouch holds eight finds. Each run shuffles 12 vial colors, 12 scroll designs and eight wand materials separately. One discovery identifies all copies of the same label for that run.
+- Use **Field actions → Identify** before picking up a find or identify it later in **Supplies**. A lens costs no turn. Start with two and find more in archives and caches. You can give an unknown label a tentative name for free. Drinking, reading, throwing or zapping reveals its actual effect.
+- A wand holds two to five charges. Identify it to see how many remain in each copy. The current wand crumbles when empty. **Swap** in Supplies exchanges one find for one underfoot in a single noisy turn, preserving the remaining charges.
+- Aim by facing a foe. Shoot arrows or zap wands within seven tiles. Throw vials or spare weapons within five. The nearest visible foe ahead is targeted. A missed opportunity costs no ammunition or turn. Throwing a healing vial will heal the monster.
 - You can drop a find on an empty tile and recover it later. An identified **Slumber** scroll has a choice. Read it to freeze nearby enemies for four turns or lay it underfoot to block melee. Lifting a laid ward destroys it.
 - Sealed coffers contain rare or better gear. A **?** marks an untested piece. It has a one-in-three chance to bind when equipped. Inspect it with a lens first or take the risk. A **!** marks a curse. A moonwell, Release scroll or 30 gold in the item panel lets you remove a bound item.
 
@@ -69,18 +78,24 @@ Step onto a vial, colored scroll, ration or sealed coffer. **Take** spends a tur
 | Rust Maw | 2 | Strips up to 15 percentage points of armor. A forge, moonwell, Release scroll or descent repairs it. |
 | Ash Seer | 3 | Marks your tile for a heavy attack. Step away or freeze the caster before it fires. |
 
-Older saves keep their current floor, equipment and resources. They gain food, one ration and two lenses. Newly generated floors use the expanded item and enemy tables.
+**Field actions → Bestiary** records the 28 species as you encounter them. A sleeping den can be skirted quietly. A nymph flees with a supply you can recover. An ant or rattlesnake can sap melee power until restoration, a wraith drains progress toward the next level, and a phantom vanishes at range. Step sideways when a dragon marks its line of fire. A vampire recovers health by hitting you.
+
+Older saves retain their current floor, gear, discovered identities and remaining supplies. Newly generated floors use the expanded tables. For a save from before the return journey, missing earlier floors are reconstructed from the seed without replenishing ordinary loot.
 
 ## Survive the crypt
 
-Follow either side passage to the north vault, grab the golden key, then walk onto the round portal in the entry hall. On floor five, defeat the Last Iris. Explore for treasure and level up to choose permanent bonuses for the current run.
+Follow either side passage to the north vault, grab the golden key, then walk onto the round portal in the entry hall. On floor five, defeat the Last Iris to take its Heart and three rations. Return to the portal on each floor to climb back up. Opened paths, cleared rooms and loot left behind persist. The Heart wakes survivors, opens shortcuts and draws new sentries as you approach the surface. Escape through the first portal to win.
+
+Use **Search** near drafts, uneven stone or suspicious chests. It costs one turn and can open a cache or shortcut, expose a mimic or reveal traps. Hidden hazards include poison darts, snares, sleeping gas, teleporters and trapdoors. A trapdoor can send you down without the key or the normal healing on descent. Light oil for 30 turns of visibility in dark chambers.
 
 | Input | Action |
 | --- | --- |
 | V | Switch between third and first person |
 | W A S D | Move forward, strafe left, retreat, strafe right |
 | Q / E or left / right arrows | Turn without spending a turn |
-| Space or 1 | Strike up to two tiles ahead |
+| Space or 1 | Strike two tiles ahead, or three with a spear |
+| X / C | Open Field actions / search |
+| B / O | Shoot an arrow / light the lantern |
 | 2 | Void Bolt, 3 MP |
 | 3 | Frost Nova, 5 MP, freezes nearby enemies for three enemy phases |
 | 4 or H | Restore up to 16 HP plus potion bonuses and cure poison |
@@ -97,9 +112,9 @@ On a phone, the left pad moves and turns. The two curved arrows turn you. On the
 
 The third-person camera moves closer and looks down in tight corners. Turn or take a step into open space to pull the view back. Turn off **Motion effects** for instant turns and steps.
 
-Walk into an adjacent enemy to attack. Click or tap a monster to strike it or cast a bolt at range. Tap empty ground to advance. Swipe to move or turn, or use the touch controls. Keys, coins, regular chests and room rewards are collected as you walk.
+Walk into an adjacent enemy to attack. Click or tap a monster to strike it or cast a bolt at range. Tap empty ground to advance. Swipe to move or turn, or use the touch controls. Tap the magnifier beside the map for search, the lantern, archery, wands and pickup preferences.
 
-Explore the side wings to find the Cinder Forge for extra sword damage, the Forbidden Archive for stronger magic, and a Moonwell to heal and refill mana. Search the Gilded Hoard, Bone Chapel, Bat Roost, and Amethyst Grotto for supplies. Orange diamonds on the map mark one-use blood runes. They deal 4 damage to you or 12 to a monster. You can lure pursuers onto them.
+Explore the side wings to find the Cinder Forge for extra sword damage, the Forbidden Archive for stronger magic, and a Moonwell to heal and refill mana. Search the Gilded Hoard, Bone Chapel, Bat Roost, and Amethyst Grotto for supplies. Orange diamonds mark revealed traps. Blood runes deal 4 damage to you or 12 to a monster. You can lure pursuers onto them.
 
 The floor title fades after arrival and the message feed clears after a pause. Tap the map for your location or go to Settings → Adventure log for earlier messages. Toggle “Fade titles and messages” in Settings to keep them on screen.
 
@@ -108,6 +123,7 @@ Each valid action gives enemies a turn. Opening panels, turning in place and cha
 ## Source
 
 - [Game rules and progression](src/game.js), [survival and discoveries](src/survival.js) and [floor generation](src/generate.js)
+- [Item catalog](src/catalog.js), [projectiles](src/projectiles.js), [bestiary](src/bestiary.js) and [the return journey](src/expedition.js)
 - [World geometry and materials](src/dungeon.js)
 - [Renderer](src/view.js), [camera and movement](src/camera.js), [hero models](src/hero.js), [architectural details](src/ornaments.js) and [combat effects](src/sorcery.js)
 - [Classes, appearance and save slots](src/saves.js)

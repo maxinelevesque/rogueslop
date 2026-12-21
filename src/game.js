@@ -1,8 +1,20 @@
 import { adventurer, classes } from './saves.js'
-import { provision, stats, award, describe, lootDice } from './equipment.js'
-import { generate, chambers, id, roomAt, vials } from './generate.js'
+import { provision, stats, award, describe, lootDice, worn } from './equipment.js'
+import { bestiary, flying, inBlast, breathLine } from './bestiary.js'
+import { wands, traps, weaponType } from './catalog.js'
+import { fire } from './projectiles.js'
+import { search, ascend, startEscape, leaveBones, remember, relocate, drainStrength } from './expedition.js'
+import { generate, chambers, id, roomAt } from './generate.js'
 import {
   capacity,
+  hasRing,
+  wearing,
+  ordinary,
+  obscured,
+  visionRange,
+  canTrade,
+  setDown,
+  trueSight,
   digest,
   effects,
   findName,
@@ -30,6 +42,7 @@ export const floors = [
   'The Last Iris',
 ]
 export const monsters = {
+  ...bestiary,
   slime: { name: 'Acid Slime', hp: 8, power: 2, xp: 4 },
   skeleton: { name: 'Bone Knight', hp: 13, power: 3, xp: 6 },
   bat: { name: 'Dusk Bat', hp: 6, power: 2, xp: 3 },
@@ -69,7 +82,7 @@ export const gifts = [
   ['potion', 'Vital Blood', 'Gain 8 max health and heal 16 HP.'],
 ]
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export function newGame(seed = Math.floor(Math.random() * 4294967296), identity) {
+export function newGame(seed = Math.floor(Math.random() * 4294967296), identity, grave) {
   const hero = adventurer(identity)
   const { hp, mp, power, magic } = classes.find((c) => c.name === hero.role)
   const g = {
@@ -93,6 +106,7 @@ export function newGame(seed = Math.floor(Math.random() * 4294967296), identity)
     status: 'play',
     relics: [0, 0, 0],
   }
+  if (grave) g.grave = grave
   provision(g)
   makeFloor(g)
   log(g, 'Tap your portrait to choose a ring.', 'ice')
@@ -111,7 +125,11 @@ function makeFloor(g) {
     boss,
     visited: {},
     floorTurns: 0,
+    lit: false,
+    light: 0,
   })
+  g.deepest = Math.max(g.deepest, g.floor)
+  leaveBones(g)
   g.rust = 0
   reveal(g)
   log(g, 'You enter ' + floors[g.floor - 1] + '.', 'violet')
@@ -125,10 +143,16 @@ export function clear(g, a, b) {
   }
   return true
 }
+export function visible(g, u) {
+  return distance(g, u) <= visionRange(g) && !obscured(g, u) && clear(g, g, u)
+}
 function reveal(g) {
+  const radius = visionRange(g)
+  for (const u of g.units) if (distance(g, u) <= 6 && visible(g, u)) g.encounters[u.type] = true
   for (let x = g.x - 5; x <= g.x + 5; x++)
     for (let z = g.z - 5; z <= g.z + 5; z++)
-      if (g.tiles[id(x, z)] && clear(g, g, { x, z })) g.seen[id(x, z)] = true
+      if (g.tiles[id(x, z)] && Math.hypot(x - g.x, z - g.z) <= radius && clear(g, g, { x, z }))
+        g.seen[id(x, z)] = true
 }
 export function log(g, text, tone = 'plain') {
   g.messages.push({ text, tone })
@@ -137,6 +161,7 @@ export function log(g, text, tone = 'plain') {
 export function nameOf(u) {
   return u.boss ? 'The Last Iris' : (u.elite ? u.elite + ' ' : '') + monsters[u.type].name
 }
+export const reach = (g) => (weaponType(worn(g, 'weapon')) === 'Spear' ? 3.01 : 2.01)
 export const targets = (g, range, aimed = false) => {
   const [x, z] = dirs[g.dir]
   return g.units
@@ -144,7 +169,7 @@ export const targets = (g, range, aimed = false) => {
       // A side-on enemy can be tapped in the wide third-person view. Automatic
       // targeting still picks a foe ahead, and neither can shoot behind a wall.
       const ahead = (u.x - g.x) * x + (u.z - g.z) * z
-      return (ahead > 0 || (aimed && ahead === 0)) && distance(u, g) <= range && clear(g, u, g)
+      return (ahead > 0 || (aimed && ahead === 0)) && distance(u, g) <= range && visible(g, u)
     })
     .sort((a, b) => distance(a, g) - distance(b, g))
 }
@@ -164,7 +189,13 @@ function attack(g, u, bolt, fx) {
   const s = stats(g)
   const crit = lootDice(g, g.turn, u.uid, 99)() * 100 < s.crit
   const bonus = u.frozen ? s.shatter : 0
-  const resist = bolt ? (u.elite === 'Hexproof' ? 3 : 0) : u.elite === 'Ironclad' ? 2 : 0
+  const resist = bolt
+    ? u.elite === 'Hexproof'
+      ? 3
+      : 0
+    : u.elite === 'Ironclad' && weaponType(worn(g, 'weapon')) !== 'Mace'
+      ? 2
+      : 0
   const damage = Math.max(1, (bolt ? s.magic : s.power) + bonus - resist)
   if (crit || bonus)
     log(g, (crit ? 'Critical hit! ' : '') + (bonus ? 'Shatter +' + bonus + '!' : ''), 'ice')
@@ -174,6 +205,8 @@ function attack(g, u, bolt, fx) {
 function hurt(g, u, damage, fx, crit = false) {
   u.hp -= damage
   u.awake = true
+  u.disguised = false
+  if (visible(g, u)) g.encounters[u.type] = true
   fx.push({ kind: 'hit', uid: u.uid, amount: damage, crit, x: u.x, z: u.z })
   if (u.hp > 0) {
     log(g, nameOf(u) + ' takes ' + damage + ' damage.')
@@ -184,6 +217,12 @@ function hurt(g, u, damage, fx, crit = false) {
   const xp = monsters[u.type].xp + (u.elite ? 4 : 0)
   g.xp += xp
   g.gold += xp + s.bonus
+  if (u.snatch) {
+    if (u.snatch === 'ration') g.rations++
+    else if (u.snatch === 'potion') g.potions++
+    else g.supplies[u.snatch]++
+    log(g, 'Recovered your stolen ' + u.snatch + '.', 'gold')
+  }
   if (u.stolen) {
     g.gold += u.stolen
     log(g, 'Recovered ' + u.stolen + ' stolen gold.', 'gold')
@@ -193,12 +232,25 @@ function hurt(g, u, damage, fx, crit = false) {
   g.kills++
   log(g, nameOf(u) + ' slain! +' + xp + ' XP', 'gold')
   fx.push({ kind: 'kill', uid: u.uid, x: u.x, z: u.z })
-  if (u.boss) g.status = 'won'
+  if (u.boss) startEscape(g, fx, log)
   else {
     const dice = lootDice(g, u.uid, 0, 17)
     if (u.elite) findGear(g, dice, { minTier: g.floor >= 4 ? 3 : 2 }, fx)
     else if (u.uid === 0) findGear(g, dice, { slot: 'armor', minTier: 1 }, fx)
-    else if (dice() < 0.23) findGear(g, dice, {}, fx)
+    else if (dice() < 0.23) {
+      const gear = award(g, dice)
+      if (
+        distance(g.gate, u) &&
+        !g.loot.some((o) => !distance(o, u)) &&
+        !g.traps.some((o) => !distance(o, u))
+      ) {
+        g.gear.pop()
+        const item = { type: 'gear', gear, x: u.x, z: u.z }
+        g.loot.push(item)
+        fx.push({ kind: 'drop', item })
+        log(g, 'A foe dropped equipment.', 'gold')
+      } else log(g, 'Found ' + describe(gear).name + '!', 'gold')
+    }
   }
 }
 
@@ -207,15 +259,36 @@ function takeFind(g, item, fx) {
   fx.push({ kind: 'loot' })
   if (item.ward) {
     log(g, 'The Slumber ward crumbles to dust.', 'violet')
-  } else if (item.type === 'coffer') {
+  } else if (item.type === 'gear') {
+    g.gear.push({ ...item.gear, fresh: true })
+    log(g, 'Packed ' + describe(item.gear).name + '.', 'gold')
+  } else if (item.type === 'quiver') {
+    g.arrows += 6
+    log(g, 'Six arrows for your shortbow.', 'gold')
+  } else if (item.type === 'cache' || item.type === 'bones') {
+    g.rations++
+    g.lenses++
+    g.oil++
+    g.gold += 12
+    const owner = g.grave?.hero?.name || 'A fallen adventurer'
+    log(
+      g,
+      (item.type === 'bones' ? owner + ' left' : 'Cache found!') + ' a ration, lens, oil and 12 gold.',
+      'gold',
+    )
+  } else if (item.type === 'coffer' || item.type === 'band') {
     const dice = lootDice(g, item.x, item.z, 84)
-    const gear = award(g, dice, { minTier: 2 })
+    const gear = award(g, dice, { minTier: 2, slot: item.type === 'band' ? 'ring' : undefined })
     gear.seal = 'unknown'
     gear.hexed = dice() < 1 / 3
     log(g, describe(gear).name + ' may be cursed. Inspect before wearing.', 'violet')
   } else {
     if (item.type === 'ration') g.rations++
-    else g.journal[item.label].count++
+    else {
+      const entry = g.journal[item.label]
+      entry.count++
+      if (item.type === 'wand') entry.charges.push(item.charges)
+    }
     log(g, findName(g, item) + ' packed in Supplies.', 'gold')
   }
 }
@@ -223,6 +296,7 @@ function takeFind(g, item, fx) {
 function useFind(g, label, fx) {
   const entry = g.journal[label]
   entry.known = true
+  delete entry.note
   entry.count--
   const [name, description] = effects[entry.effect]
   const bad = entry.effect === 'venom' || entry.effect === 'alarm'
@@ -246,7 +320,77 @@ function useFind(g, label, fx) {
       g.mp = stats(g).maxMp
       fx.push({ kind: 'ether' })
       break
+    case 'healing':
+      g.hp = Math.min(stats(g).maxHp, g.hp + 18)
+      g.blindness = 0
+      fx.push({ kind: 'heal' })
+      break
+    case 'remedy':
+      g.drain = g.poison = g.visions = g.blindness = 0
+      fx.push({ kind: 'heal' })
+      break
+    case 'insight':
+      g.xp = Math.max(g.xp, g.next)
+      break
+    case 'haste':
+      g.haste = 3
+      break
+    case 'sight':
+      g.sight = 35
+      break
+    case 'shadow':
+      g.shadow = 8
+      break
+    case 'visions':
+      g.visions = 14
+      break
+    case 'blindness':
+      g.blindness = 8
+      break
+    case 'identify':
+      g.lenses += 3
+      break
+    case 'enchant': {
+      g.power++
+      const weapon = g.gear.find((i) => i.id === g.worn.weapon)
+      if (weapon?.seal) weapon.seal = 'safe'
+      break
+    }
+    case 'temper':
+      g.rust = 0
+      g.plating += 5
+      break
+    case 'blink':
+      relocate(g, g, fx)
+      break
+    case 'terror':
+      for (const u of g.units)
+        if (distance(g, u) <= 6 && !u.boss) {
+          u.awake = true
+          u.afraid = 6
+        }
+      break
+    case 'light':
+      g.lit = true
+      g.blindness = 0
+      break
+    case 'banish': {
+      const nearest = g.units
+        .filter((u) => !u.boss && !u.elite && visible(g, u) && distance(g, u) <= 7)
+        .sort((a, b) => distance(g, a) - distance(g, b))[0]
+      if (nearest) {
+        g.units = g.units.filter((u) => u.boss || u.elite || u.type !== nearest.type)
+        log(g, monsters[nearest.type].name + ' banished from this floor.', 'gold')
+        fx.push({ kind: 'rebuild' })
+      } else log(g, 'No ordinary enemy in sight.')
+      break
+    }
+    case 'sanctuary':
+      g.barrier += 18
+      g.sanctuary = 30
+      break
     case 'atlas':
+      search(g, fx, log, { all: true })
       g.seen = { ...g.tiles }
       fx.push({ kind: 'loot' })
       break
@@ -293,9 +437,9 @@ function survivalTurn(g, fx) {
   }
 }
 
-function collect(g, fx) {
+function collect(g, fx, taking = false) {
   const item = g.loot.find((o) => distance(o, g) === 0)
-  if (!item || findName(g, item)) return
+  if (!item || !Object.hasOwn(ordinary, item.type) || (g.manual && !taking)) return
   g.loot.splice(g.loot.indexOf(item), 1)
   const dice = lootDice(g, item.x, item.z, 37)
   const supply = (key) => {
@@ -329,6 +473,7 @@ function collect(g, fx) {
     g.mp = stats(g).maxMp
     fx.push({ kind: 'heal' })
     purify(g)
+    g.drain = g.blindness = g.visions = g.chill = 0
     g.poison = 0
     log(g, 'Moonwell heals and clears poison, rust and curses.', 'heal')
     supply('ether')
@@ -363,8 +508,36 @@ function triggerRune(g, actor, fx) {
   if (!trap) return
   g.traps.splice(g.traps.indexOf(trap), 1)
   if (actor !== g) {
-    log(g, 'A foe steps on a blood rune!', 'gold')
-    hurt(g, actor, 12, fx)
+    log(g, 'A foe triggers a ' + traps[trap.kind || 'rune'].toLowerCase() + '!', 'gold')
+    if (trap.kind === 'warp') relocate(g, actor, fx)
+    else if (trap.kind === 'gas' || trap.kind === 'snare') actor.frozen = 3
+    else if (trap.kind === 'dart') actor.burning = 3
+    else hurt(g, actor, 12, fx)
+    return
+  }
+  if (trap.kind === 'warp') {
+    relocate(g, g, fx)
+    log(g, 'Teleport trap!', 'violet')
+    return
+  }
+  if (trap.kind === 'dart') {
+    g.poison = Math.max(4, g.poison)
+    drainStrength(g, log)
+    log(g, 'Poison dart! Drink a potion.', 'hurt')
+    return
+  }
+  if (trap.kind === 'gas') {
+    g.sleep = 2
+    log(g, 'Sleeping gas! Foes get two extra turns.', 'hurt')
+    return
+  }
+  if (trap.kind === 'snare') {
+    g.snare = 3
+    log(g, 'Bear trap! Fight or wait two turns.', 'hurt')
+    return
+  }
+  if (trap.kind === 'pit' && !g.returning && !g.boss) {
+    g.fall = true
     return
   }
   const damage = 4 - stats(g).warding
@@ -407,50 +580,119 @@ function enemyTurn(g, fx, noise) {
     }
     if (heard) log(g, 'The clatter wakes ' + heard + (heard === 1 ? ' foe!' : ' foes!'), 'hurt')
   }
+  if (g.haste) return
   for (const u of [...g.units]) {
+    const type = u.cancelled ? 'plain' : u.type
+    if (u.burning) {
+      u.burning--
+      hurt(g, u, 3, fx)
+      if (u.hp <= 0) continue
+    } else if (type === 'troll' && !u.frozen) u.hp = Math.min(u.max, u.hp + 2)
     if (u.frozen > 0) {
       delete u.mark
       u.frozen--
       continue
     }
+    if (u.slow && u.slow-- % 2 === 0) continue
     const dist = distance(g, u)
     if (!u.awake) {
-      if (dist > (u.type === 'bat' ? 3 : 3.3) || !clear(g, u, g)) continue
+      const temper = monsters[u.type].temper
+      const radius = hasRing(g, 'stealth') ? 1.5 : temper === 'territorial' ? 2.5 : type === 'bat' ? 3 : 3.3
+      if (type === 'mimic' && dist <= 1 && u.disguised && !trueSight(g)) {
+        u.disguised = false
+        log(g, 'The chest opens its jaws!', 'hurt')
+      } else if (g.shadow || u.sleeping || temper === 'sleeping' || dist > radius || !clear(g, u, g))
+        continue
       u.awake = true
     }
+    u.disguised = false
+    if (type === 'zombie' && g.turn % 2) continue
+    if (type === 'yeti' && !u.roared) {
+      u.roared = true
+      for (const v of g.units) if (distance(u, v) < 6) v.awake = true
+      log(g, 'A roar wakes the den!', 'hurt')
+    }
+    if (g.shadow && dist > 1 && !u.mark) continue
+    if (type === 'medusa' && dist <= 4 && clear(g, u, g) && g.turn % 4 === 0 && !trueSight(g)) {
+      g.visions = 8
+      log(g, 'Medusa twists your sight!', 'violet')
+      continue
+    }
+    const fleeing = u.stolen || u.snatch || u.afraid > 0
+    if (u.afraid) u.afraid--
+    if (fleeing) delete u.mark
     const blast = u.mark
     if (blast) {
       delete u.mark
-      if (distance(blast, g) > 0) {
-        log(g, 'The ash bolt scorches empty stone.', 'ice')
+      if (!inBlast(blast, g)) {
+        log(g, 'Fire scorches empty stone.', 'ice')
         continue
       }
-    } else if (u.type === 'seer' && dist <= 5 && clear(g, u, g)) {
-      u.mark = { x: g.x, z: g.z }
-      log(g, 'Ash Seer marks your tile. Move now!', 'hurt')
+    } else if (!fleeing && (type === 'seer' || type === 'dragon') && dist <= 5 && clear(g, u, g)) {
+      u.mark = type === 'dragon' ? breathLine(g, u) : { x: g.x, z: g.z }
+      log(
+        g,
+        type === 'dragon' ? 'Dragon inhales! Sidestep the fire.' : 'Ash Seer marks your tile. Move now!',
+        'hurt',
+      )
       continue
     }
-    const ranged = u.type === 'eye' && dist <= 3.1 && clear(g, u, g) && g.turn % 2 === 0
-    if (ward && dist <= 1 && !blast && !ranged && !u.stolen) continue
-    if (blast || (!u.stolen && (dist <= 1 || ranged))) {
+    const reach = type === 'centaur' ? 5 : type === 'eye' ? 3.1 : type === 'kestrel' ? 2 : 0
+    const ranged = dist <= reach && clear(g, u, g) && (type === 'kestrel' || g.turn % 2 === 0)
+    if (ward && dist <= 1 && !blast && !ranged && !fleeing) continue
+    if (blast || (!fleeing && (dist <= 1 || ranged))) {
       const dmg =
-        monsters[u.type].power + Math.floor((g.floor - 1) / 2) + (u.boss ? 2 : 0) + (blast ? 5 : 0)
+        monsters[u.type].power +
+        Math.floor((g.floor - 1) / 2) +
+        (u.boss ? 2 : 0) +
+        (blast ? 5 : 0) +
+        (u.fury || 0) +
+        (type === 'hobgoblin' && u.hp * 2 < u.max ? 3 : 0) +
+        (type === 'griffin' ? 2 : 0)
       // Keep fractions between hits so even 5% armor matters against slimes.
       // Use integer hundredths so a save and reload never change the outcome.
-      const guard = (g.armorRemainder ?? 0) + dmg * s.armor
+      const guard = (g.armorRemainder ?? 0) + dmg * (type === 'griffin' ? Math.floor(s.armor / 2) : s.armor)
       g.armorRemainder = guard % 100
       const before = g.hp
       takeDamage(g, dmg - Math.floor(guard / 100), fx, u)
       if (!g.hp) return
       if (g.hp < before) {
-        if (u.type === 'thief' && g.gold) {
+        if (type === 'snake' || type === 'ant') drainStrength(g, log)
+        if (type === 'wraith' && g.xp > 0) {
+          g.xp = Math.max(0, g.xp - 3)
+          log(g, 'The wraith drains experience!', 'hurt')
+        }
+        if (type === 'vampire') u.hp = Math.min(u.max, u.hp + before - g.hp)
+        if (type === 'ice') {
+          g.chill = 4
+          log(g, 'Chilled! Mana recovery stopped.', 'ice')
+        }
+        if (type === 'fungus') {
+          g.snare = 2
+          log(g, 'Tendrils hold you in place. Strike!', 'hurt')
+        }
+        if (type === 'nymph') {
+          const loot = ['ether', 'bomb', 'aegis'].find((k) => g.supplies[k])
+          if (loot) {
+            u.snatch = loot
+            g.supplies[loot]--
+          } else if (g.potions) {
+            u.snatch = 'potion'
+            g.potions--
+          } else if (g.rations) {
+            u.snatch = 'ration'
+            g.rations--
+          }
+          if (u.snatch) log(g, 'Nymph stole your ' + u.snatch + '!', 'hurt')
+        }
+        if (type === 'thief' && g.gold) {
           u.stolen = Math.min(12, g.gold)
           g.gold -= u.stolen
           log(g, 'Jackal stole ' + u.stolen + ' gold! Catch it.', 'gold')
-        } else if (u.type === 'adder') {
+        } else if (type === 'adder') {
           g.poison = Math.max(g.poison, 4)
           log(g, 'Poisoned! Drink a blood potion.', 'hurt')
-        } else if (u.type === 'beetle' && s.armor && g.rust < 15) {
+        } else if (type === 'beetle' && s.armor && g.rust < 15) {
           g.rust += Math.min(5, s.armor, 15 - g.rust)
           s = stats(g)
           log(g, 'Rust! −' + g.rust + '% armor until repaired.', 'hurt')
@@ -461,23 +703,25 @@ function enemyTurn(g, fx, noise) {
         log(g, 'Hollow touch drains mana.', 'violet')
       }
       if (s.thorns) hurt(g, u, s.thorns, fx)
-      if (g.status === 'won') return
     } else {
-      let best = steps[id(u.x, u.z)],
-        dest
-      for (const [a, b] of dirs) {
-        const x = u.x + a,
-          z = u.z + b,
-          d = steps[id(x, z)]
-        if (d && (u.stolen ? d > best : d < best) && !g.units.some((v) => v.x === x && v.z === z)) {
-          dest = { x, z }
-          best = d
+      if (type === 'fungus') continue
+      for (let step = 0; step < (type === 'emu' ? 2 : 1); step++) {
+        let best = steps[id(u.x, u.z)],
+          dest
+        for (const [a, b] of dirs) {
+          const x = u.x + a,
+            z = u.z + b,
+            d = steps[id(x, z)]
+          if (d && (fleeing ? d > best : d < best) && !g.units.some((v) => v.x === x && v.z === z)) {
+            dest = { x, z }
+            best = d
+          }
         }
-      }
-      if (dest) {
-        Object.assign(u, dest)
-        triggerRune(g, u, fx)
-        if (g.status === 'won') return
+        if (dest) {
+          Object.assign(u, dest)
+          if (!flying(type)) triggerRune(g, u, fx)
+          if (u.hp <= 0 || u.frozen || !u.awake) break
+        }
       }
     }
   }
@@ -515,6 +759,8 @@ export function act(g, action, uid) {
     const [a, b] = dirs[(g.dir + offset) % 4]
     const x = g.x + a,
       z = g.z + b
+    if (g.snare && !g.units.some((u) => u.x === x && u.z === z))
+      return fail('Caught! Fight or wait to break free.')
     if (!g.tiles[id(x, z)]) return fail('A solid wall blocks your path.')
     const u = g.units.find((v) => v.x === x && v.z === z)
     if (u) {
@@ -528,17 +774,47 @@ export function act(g, action, uid) {
       if (room?.kind && room.kind !== 'entry' && !g.visited[id(room.x, room.z)]) {
         g.visited[id(room.x, room.z)] = true
         log(g, chambers[room.kind].name + ' discovered.', 'violet')
+        if (room.den) log(g, 'Sleeping den. Take loot at your peril.', 'gold')
+        if (room.dark && !g.lit && !g.light) log(g, 'Dark chamber. Use oil in Field actions.', 'violet')
       }
       collect(g, fx)
+      if (hasRing(g, 'watch')) search(g, fx, log, { passive: true })
       triggerRune(g, g, fx)
       reveal(g)
     }
+  } else if (action === 'search') {
+    search(g, fx, log)
+  } else if (action === 'lantern') {
+    if (!g.oil || g.light > 0 || g.lit) return fail('No oil needed or available.')
+    g.oil--
+    g.light = 31
+    log(g, 'Lantern lit for 30 turns.', 'gold')
+    fx.push({ kind: 'loot' })
+  } else if (action === 'shoot' || /^(throw|zap|hurl)-/.test(action)) {
+    const error = fire(g, action, fx, { targets, hurt, log, clear, distance }, uid)
+    if (error) return fail(error)
+  } else if (action.startsWith('leave-')) {
+    const gear = g.gear.find((i) => i.id === Number(action.slice(6)))
+    if (!gear || wearing(g, gear) || gear.pinned) return fail('Select an unlocked spare.')
+    if (underfoot(g) || !distance(g.gate, g)) return fail('Find an empty tile.')
+    g.gear.splice(g.gear.indexOf(gear), 1)
+    const item = { x: g.x, z: g.z, type: 'gear', gear }
+    g.loot.push(item)
+    fx.push({ kind: 'drop', item })
+    log(g, 'Left ' + describe(gear).name + ' here.')
+  } else if (action.startsWith('swap-')) {
+    const label = action.slice(5)
+    if (!canTrade(g, label)) return fail('Choose another find to exchange.')
+    const item = underfoot(g)
+    setDown(g, label, fx)
+    takeFind(g, item, fx)
   } else if (action === 'take') {
     const item = underfoot(g)
     if (!item) return fail('Nothing here to take.')
     if (item.label && !item.ward && pouchCount(g) >= pouchSize)
-      return fail('Pouch full. Use a vial or scroll first.')
-    takeFind(g, item, fx)
+      return fail('Pouch full. Use Supplies to trade or use a find.')
+    if (Object.hasOwn(ordinary, item.type)) collect(g, fx, true)
+    else takeFind(g, item, fx)
   } else if (action === 'eat') {
     if (!g.rations) return fail('No rations left.')
     if (g.food > capacity - meal) return fail('Still full. Eat at 50 food or less.')
@@ -551,22 +827,18 @@ export function act(g, action, uid) {
     if (!Object.hasOwn(labels, label) || !g.journal[label].count) return fail('None left.')
     if (g.loot.some((o) => !distance(o, g)) || !distance(g.gate, g))
       return fail('Move to an empty tile to drop it.')
-    const item = { type: vials.includes(label) ? 'vial' : 'folio', x: g.x, z: g.z, label }
-    const entry = g.journal[label]
-    if (entry.known && entry.effect === 'slumber') item.ward = true
-    entry.count--
-    g.loot.push(item)
-    fx.push({ kind: 'drop', item })
+    const item = setDown(g, label, fx)
     if (item.ward) log(g, 'Slumber ward blocks melee while you stand here.', 'ice')
     else log(g, 'Left ' + findName(g, item) + ' on the floor.')
   } else if (action.startsWith('try-')) {
     const label = action.slice(4)
     if (!Object.hasOwn(labels, label) || !g.journal[label].count) return fail('None left.')
+    if (wands.includes(label)) return fail('Aim a wand with Zap.')
     useFind(g, label, fx)
   } else if (action === 'strike' || action === 'bolt') {
     const bolt = action === 'bolt'
     if (bolt && g.mp < 3) return fail('Need 3 mana. Wait to recharge.')
-    const options = targets(g, bolt ? 7 : 2.01, uid !== undefined)
+    const options = targets(g, bolt ? 7 : reach(g), uid !== undefined)
     const u = uid === undefined ? options[0] : options.find((o) => o.uid === uid)
     if (!u) return fail(bolt ? 'No visible enemy ahead.' : 'Out of reach. Move closer.')
     if (bolt) g.mp -= 3
@@ -621,25 +893,63 @@ export function act(g, action, uid) {
     log(g, 'Restored ' + amount + ' health.', 'heal')
     fx.push({ kind: 'heal' })
   } else if (action === 'wait') {
-    log(g, 'You wait and recover mana.', 'ice')
+    const rest =
+      g.food > 35 &&
+      !g.poison &&
+      g.hp < s.maxHp &&
+      !g.units.some((u) => distance(u, g) < 5 && clear(g, g, u))
+    if (rest) g.hp++
+    log(
+      g,
+      rest ? 'Rested for 1 HP.' : g.chill ? 'Waiting for the chill to pass.' : 'You wait and recover mana.',
+      'ice',
+    )
   } else return fx
   g.turn++
   g.floorTurns = (g.floorTurns ?? 0) + 1
-  if (!['bolt', 'frost'].includes(action)) g.mp = Math.min(s.maxMp, g.mp + (action === 'wait' ? 3 : 1))
+  if (!g.chill && !['bolt', 'frost'].includes(action))
+    g.mp = Math.min(s.maxMp, g.mp + (action === 'wait' ? 3 : 1))
   if (g.status !== 'play') return fx
   survivalTurn(g, fx)
   if (g.status !== 'play') return fx
-  if (distance(g, g.gate) === 0 && !g.boss) {
-    if (g.key) {
+  if (g.returning && !distance(g, g.gate)) {
+    ascend(g, monsters, fx, log)
+    reveal(g)
+    return fx
+  }
+  if ((!distance(g, g.gate) || g.fall) && !g.boss && !g.returning) {
+    if (g.key || g.fall) {
+      remember(g)
+      const falling = g.fall
+      delete g.fall
       g.floor++
-      g.hp = Math.min(s.maxHp, g.hp + 10)
+      if (!falling) g.hp = Math.min(s.maxHp, g.hp + 10)
       g.mp = s.maxMp
       makeFloor(g)
+      if (falling) log(g, 'Trapdoor! You tumble down a floor.', 'hurt')
       return [{ kind: 'descend' }]
     }
     log(g, 'Portal sealed. Search the north vault.', 'gold')
   }
-  enemyTurn(g, fx, action === 'take')
+  if (hasRing(g, 'regen') && g.turn % 5 === 0 && g.food) g.hp = Math.min(s.maxHp, g.hp + 1)
+  enemyTurn(g, fx, action === 'take' || action.startsWith('swap-'))
+  while (g.sleep && g.status === 'play') {
+    g.sleep--
+    enemyTurn(g, fx, false)
+  }
+  for (const k of [
+    'blindness',
+    'haste',
+    'light',
+    'sight',
+    'shadow',
+    'visions',
+    'sanctuary',
+    'snare',
+    'chill',
+  ])
+    if (g[k]) g[k]--
+  reveal(g)
   if (g.status === 'play' && g.xp >= g.next) {
     g.xp -= g.next
     g.next += 5

@@ -2,7 +2,8 @@ import { hues } from './ornaments.js'
 import { roomTone } from './rooms.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { dirs, id, random } from './game.js'
+import { trueSight, visionRange } from './survival.js'
+import { dirs, id, random, distance } from './game.js'
 import { vortex } from './art.js'
 import { TILE } from './camera.js'
 const pi = Math.PI
@@ -24,6 +25,8 @@ function masonry(tex, floor) {
   return new T.ShaderMaterial({
     uniforms: {
       depth: { value: floor },
+      traveler: { value: new T.Vector2() },
+      sight: { value: 1000 },
       hero: { value: new T.Vector3(0, -1, 0) },
       stone: { value: tex.stone },
       slab: { value: tex.floor },
@@ -63,7 +66,8 @@ function masonry(tex, floor) {
       uniform sampler2D stone,slab;
       uniform vec4 lights[12];
       uniform vec3 colors[12],theme;
-      uniform float time,depth;
+      uniform float time,depth,sight;
+      uniform vec2 traveler;
       void main(){
         if (coverage<1.) {
           vec2 pixel=floor(gl_FragCoord.xy*.5);
@@ -124,6 +128,7 @@ function masonry(tex, floor) {
         }
         float fog=1.-exp(-.0017*dist*dist);
         color=mix(color,vec3(.054,.042,.16)+theme*.082,fog);
+        color=mix(color,vec3(.018,.006,.037),smoothstep(sight*.6,sight+1.,distance(pos.xz,traveler)));
         gl_FragColor=vec4(color,1.);
       }`,
   })
@@ -685,18 +690,24 @@ export function buildDungeon(scene, g, tex) {
     runes.push({ trap, mark, warning, fire })
   }
   const marks = g.units
-    .filter((u) => u.type === 'seer')
-    .map((unit) => {
-      const ring = panel(tex.rune, 0, 0.085, 0, 2.75, 2.75, 0xff7668)
-      ring.rotation.x = -pi / 2
-      return { unit, ring }
-    })
+    .filter((u) => ['seer', 'dragon'].includes(u.type))
+    .flatMap((unit) =>
+      Array.from({ length: unit.type === 'dragon' ? 6 : 1 }, (_, index) => {
+        const ring = panel(tex.rune, 0, 0.085, 0, 2.75, 2.75, 0xff7668)
+        ring.rotation.x = -pi / 2
+        return { unit, ring, index }
+      }),
+    )
   function addPickup(item) {
     // Reuse a collected sprite when the same vial or scroll is set down again.
     const old =
-      item.label &&
+      (item.label || item.gear) &&
       pickups.find(
-        (p) => p.item.label === item.label && p.item.ward === item.ward && !g.loot.includes(p.item),
+        (p) =>
+          p.item.gear?.id === item.gear?.id &&
+          p.item.label === item.label &&
+          p.item.ward === item.ward &&
+          !g.loot.includes(p.item),
       )
     if (old) {
       old.item = item
@@ -715,7 +726,7 @@ export function buildDungeon(scene, g, tex) {
     const raised = box && g.rooms.some((r) => r.kind === 'treasury' && r.x === item.x && r.z === item.z)
     const size = box ? 1.05 : key ? 1.18 : forge ? 1.5 : 0.78
     const sprite = prop(
-      spring ? 'frost' : item.label || item.type,
+      spring ? 'frost' : item.gear ? 'item-' + item.gear.slot : item.label || item.type,
       x,
       z,
       size,
@@ -767,6 +778,9 @@ export function buildDungeon(scene, g, tex) {
       flare.power = t === 0 ? 0 : flare.power * Math.exp(-Math.max(0, t - previous) * 6)
       previous = t
       const u = stone.uniforms
+      const range = visionRange(g)
+      u.sight.value = Math.min(range, 100) * TILE
+      u.traveler.value.set(g.x * TILE, g.z * TILE)
       u.time.value = t
       const slime = g.units.find(
         (u) => u.type === 'slime' && Math.hypot(u.x * TILE - cam.x, u.z * TILE - cam.z) < 9,
@@ -817,18 +831,22 @@ export function buildDungeon(scene, g, tex) {
       }
       for (const obj of spinners) obj.rotation.z = t * 0.16
       for (const { trap, mark, warning, fire } of runes) {
-        mark.visible = warning.visible = fire.visible = g.traps.includes(trap)
+        mark.visible =
+          warning.visible =
+          fire.visible =
+            g.traps.includes(trap) && (!trap.hidden || trueSight(g)) && distance(g, trap) <= range
         warning.position.y = 0.58 + 0.09 * Math.sin(t * 3)
       }
-      for (const { unit, ring } of marks) {
-        ring.visible = !!unit.mark && unit.hp > 0
+      for (const { unit, ring, index } of marks) {
+        const point = unit.mark?.line?.[index] || (!index && unit.mark)
+        ring.visible = !!point && distance(g, point) <= range && unit.hp > 0
         if (ring.visible) {
-          ring.position.set(unit.mark.x * TILE, 0.085, unit.mark.z * TILE)
+          ring.position.set(point.x * TILE, 0.085, point.z * TILE)
           ring.rotation.z = t * 1.4
         }
       }
       for (const { sprite, shine, shade, item, y } of pickups) {
-        shade.visible = g.loot.includes(item)
+        shade.visible = g.loot.includes(item) && distance(g, item) <= range
         sprite.visible = shine.visible = shade.visible && (item.x !== g.x || item.z !== g.z)
         if (item.type !== 'chest') sprite.position.y = y + Math.sin(t * 2.8) * 0.09
       }

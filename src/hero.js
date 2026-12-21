@@ -11,7 +11,7 @@ export function heroModel({ role, dye }, run) {
   const [, cloth, fold] = dyes[dye]
   const kit = {}
   if (run)
-    for (const slot of Object.keys(slots)) {
+    for (const slot of [...Object.keys(slots), 'leftRing']) {
       const item = worn(run, slot)
       if (item && !item.heirloom) kit[slot] = houses[item.house]
     }
@@ -113,9 +113,10 @@ export function heroModel({ role, dye }, run) {
       block(arm, s * 1.5, 3.5, 0, 4.2, 1.2, 7, kit.armor.color, s * 0.2)
       block(arm, s * 0.5, 1, 0, 2, 2, 8.3, shine, 0.785)
     }
-    if (kit.ring && s > 0) {
+    const ring = s > 0 ? kit.ring : kit.leftRing
+    if (ring) {
       block(arm, 0, -6.9, -1.3, 4.6, 1.3, 4.9, gold)
-      block(arm, 2.5, -6.9, -1.3, 1, 2.3, 2.3, kit.ring.color, 0, 0.785)
+      block(arm, s * 2.5, -6.9, -1.3, 1, 2.3, 2.3, ring.color, 0, 0.785)
     }
     if (s > 0 || rogue) {
       const weapon = joint(arm, s * 1.7, -7.3, -2.2)

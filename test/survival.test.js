@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { effects, wands } from '../src/catalog.js'
 import assert from 'node:assert/strict'
 import { newGame, act, monsters } from '../src/game.js'
 import { generate, id } from '../src/generate.js'
@@ -96,7 +97,7 @@ test('identification costs one lens, experimentation costs a turn, names are fix
   const g = quiet()
   assert.deepEqual(g.journal, quiet().journal)
   assert.notDeepEqual(g.journal, quiet(45).journal)
-  assert.equal(new Set(Object.values(g.journal).map((e) => e.effect)).size, 8)
+  assert.equal(new Set(Object.values(g.journal).map((e) => e.effect)).size, Object.keys(effects).length)
   g.journal.amber.count = 2
   g.journal.ash.count = 1
   assert.equal(findName(g, { label: 'amber' }), 'Amber vial')
@@ -116,6 +117,7 @@ test('identification costs one lens, experimentation costs a turn, names are fix
 
 test('every scroll and vial resolves its advertised benefit or peril', () => {
   for (const [label, { effect }] of Object.entries(quiet().journal)) {
+    if (wands.includes(label)) continue
     const g = quiet()
     g.journal[label].count++
     g.hp = 12

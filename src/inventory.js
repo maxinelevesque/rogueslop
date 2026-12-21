@@ -17,6 +17,12 @@ import {
   worn,
 } from './equipment.js'
 import {
+  callFind,
+  canTrade,
+  underfoot,
+  findName,
+  wearing,
+  wornAt,
   foodRate,
   bound,
   capacity,
@@ -28,7 +34,7 @@ import {
   pouchCount,
   pouchSize,
 } from './survival.js'
-import { vials } from './generate.js'
+import { vials, wands, findIcon, ringPowers, weaponType } from './catalog.js'
 import { gifts, log, supplies } from './game.js'
 import { icon } from './item-art.js'
 import { spriteURL } from './assets.js'
@@ -60,6 +66,15 @@ const compact = () => matchMedia('(max-width: 730px)').matches
 function risk(g, item, current) {
   const parts = []
   if (item.slot === 'ring') parts.push('Worn rings use 25% more food.')
+  if (item.slot === 'weapon') {
+    const perk = {
+      Dagger: 'Deals 6 extra damage when thrown.',
+      Mace: 'Ignores Ironclad melee resistance.',
+      Spear: 'Strike enemies up to 3 tiles away.',
+    }[weaponType(item)]
+    if (perk) parts.push(perk)
+  }
+  if (item.ringPower && item.seal !== 'unknown') parts.push(ringPowers[item.ringPower][1])
   if (bound(current) && current !== item) parts.push('Lift the curse on your worn item before swapping.')
   if (item.seal === 'unknown') {
     parts.push('Unidentified · 1 in 3 chance of binding. A curse locks this slot and uses 50% more food.')
@@ -71,6 +86,18 @@ function risk(g, item, current) {
     )
     parts.push(btn('cleanse', 'Lift curse · 30g', '', g.gold < 30))
   } else if (item.seal === 'safe') parts.push('Identified · Safe to wear.')
+  if (item.slot === 'ring' && !wearing(g, item)) {
+    const left = worn(g, 'leftRing')
+    const caption = left ? 'Replace left · ' + describe(left).name : 'Wear on left hand'
+    parts.push(
+      btn(
+        'offhand',
+        bound(left) ? 'Left hand bound' : item.seal === 'unknown' ? 'Risk it · Left hand' : caption,
+        '',
+        bound(left),
+      ),
+    )
+  }
   return parts.length ? '<div class="risk">' + parts.join(' ') + '</div>' : ''
 }
 
@@ -81,26 +108,44 @@ function journal(g) {
   for (const [label, entry] of entries) {
     const [title, color, shade] = labels[label]
     const vial = vials.includes(label)
+    const wand = wands.includes(label)
+    const charges = wand && entry.known && entry.count ? ' · Charges ' + entry.charges.join(' / ') : ''
     const [name, text] = entry.known
       ? effects[entry.effect]
-      : ['Unknown', 'Spend a lens or risk the effect.']
+      : [entry.note ? 'Called ' + entry.note : 'Unknown', 'Spend a lens or risk the effect.']
     const actions = []
     if (entry.count) {
-      actions.push(btn('use:try-' + label, vial ? 'Drink' : 'Read', 'primaryGear'))
-      if (!entry.known) actions.push(btn('identify:' + label, 'Identify', '', !g.lenses))
       actions.push(
-        btn('use:drop-' + label, entry.known && entry.effect === 'slumber' ? 'Lay ward' : 'Drop'),
+        btn(
+          'use:' + (wand ? 'zap-' : 'try-') + label,
+          wand ? 'Zap' : vial ? 'Drink' : 'Read',
+          'primaryGear',
+        ),
       )
+      if (vial) actions.push(btn('use:throw-' + label, 'Throw'))
+      if (!entry.known) actions.push(btn('identify:' + label, 'Identify', '', !g.lenses))
+      if (canTrade(g, label)) actions.push(btn('use:swap-' + label, 'Swap'))
+      else
+        actions.push(
+          btn(
+            'use:drop-' + label,
+            entry.known && entry.effect === 'slumber' ? 'Lay ward' : 'Drop',
+            '',
+            !!underfoot(g),
+          ),
+        )
     }
     const list = entry.count ? held : learned
-    list.push(`<article class="stock mystery">${icon(vial ? 'ether' : 'folio', { color, shade })}
+    list.push(`<article class="stock mystery">${icon(findIcon(label), { color, shade })}
         <div><b>${title} <em>×${entry.count}</em></b>
-        <span><strong>${name}</strong> · ${text}</span></div>
+        <span><strong>${name}${charges}</strong> · ${text}</span></div>
+        ${!entry.known ? `<details class="note"><summary>Give this label a name</summary><div><input id="note-${label}" maxlength="24" aria-label="Name for ${title}" value="${entry.note || ''}" placeholder="e.g. Might be healing">${btn('call:' + label, 'Save')}</div></details>` : ''}
         ${actions.length ? '<div class="quickActions">' + actions.join('') + '</div>' : ''}</article>`)
   }
   return `<div class="sectionHead">Discoveries <span>Pouch ${pouchCount(g)}/${pouchSize} · Lenses ${g.lenses}</span></div>
     <div class="trainingHint">A lens identifies a find without spending a turn. Archives hold more. Using or dropping a find takes a turn.</div>
-    ${held.join('') || '<div class="keyState">Step on a vial or scroll and choose Take.</div>'}
+    ${underfoot(g)?.label && !underfoot(g).ward ? '<div class="keyState">Underfoot · ' + findName(g, underfoot(g)) + '. Swap leaves the selected find here and takes this one in one noisy turn.</div>' : ''}
+    ${held.join('') || '<div class="keyState">Step on a vial, scroll or wand and choose Take.</div>'}
     ${learned.length ? '<details class="known"><summary>Past discoveries · ' + learned.length + '</summary>' + learned.join('') + '</details>' : ''}`
 }
 
@@ -110,6 +155,7 @@ function provisions(g) {
   if (!g.food) conditions.push('Starving · −1 HP per turn')
   if (g.poison) conditions.push('Poison · ' + g.poison + ' turns')
   if (g.rust) conditions.push('Rust · −' + g.rust + '% armor')
+  if (g.drain) conditions.push('Strength −' + g.drain + ' · Find a moonwell')
   const rate = foodRate(g)
   return `<div class="sectionHead">Food · ${hunger(g)} <span>${g.food} / ${capacity} · ${rate}% use</span></div>
     <div class="foodTrack"><div style="width:${(100 * g.food) / capacity}%"></div></div>
@@ -127,9 +173,9 @@ function itemDetails(g, item, s, selling) {
       'Seek treasure chests and hunt elite guards to find more gear.</div>'
     )
   const { name, stats: bonuses, family, key } = describe(item)
-  const current = worn(g, item.slot)
+  const current = worn(g, wornAt(g, item))
   const equipped = item === current
-  let equipLabel = equipped ? 'Unequip' : current ? 'Swap' : 'Equip'
+  let equipLabel = equipped ? 'Unequip' : item.slot === 'ring' ? 'Right hand' : current ? 'Swap' : 'Equip'
   if (bound(current)) equipLabel = 'Bound'
   else if (item.seal === 'unknown') equipLabel = 'Risk it'
   else if (bound(item)) equipLabel = 'Bind'
@@ -171,6 +217,7 @@ function itemDetails(g, item, s, selling) {
       <strong>${family.name}</strong> · ${count} worn${count === after ? '' : ' → ' + after}
       ${family.sets.map(([n, perk]) => `<div class="${count >= n ? 'on' : ''}"><b>${n}</b> ${format(perk)} ${count < n && after >= n ? '<em class="heal">Unlock</em>' : count >= n && after < n ? '<em class="hurt">Lose</em>' : ''}</div>`).join('')}
     </section>
+    ${!equipped && !item.pinned && !selling ? `<div class="quickActions">${btn('use:leave-' + item.id, 'Drop', '', !!underfoot(g))}${item.slot === 'weapon' ? btn('use:hurl-' + item.id, 'Throw') : ''}</div>` : ''}
     <div class="itemActions">
     ${
       selling
@@ -223,8 +270,8 @@ function consumables(g, s) {
       )
       .join('')}
     <div class="sectionHead">Actions <span>${g.barrier ? 'Aegis · ' + g.barrier + ' left' : ''}</span></div>
-    <div class="quickActions">${btn('use:wait', 'Rest · +3 MP')}${btn('use:goldstorm', 'Goldstorm · 30g<small>24 damage within 6 tiles</small>', '', g.gold < 30)}</div>
-    <div class="keyState">${art('key')}${g.boss ? 'Final floor · Slay the Last Iris' : g.key ? 'Golden key · Return to the portal' : 'Golden key · Find the north vault'}</div></div>`
+    <div class="quickActions">${btn('use:wait', g.chill ? 'Rest · Chilled' : 'Rest · +3 MP')}${btn('use:goldstorm', 'Goldstorm · 30g<small>24 damage within 6 tiles</small>', '', g.gold < 30)}</div>
+    <div class="keyState">${art('key')}${g.returning ? 'Heart of the Iris · Escape through the portal' : g.boss ? 'Final floor · Slay the Last Iris' : g.key ? 'Golden key · Return to the portal' : 'Golden key · Find the north vault'}</div></div>`
 }
 
 function training(g) {
@@ -277,7 +324,7 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
     notice = ''
   const pack = () =>
     g.gear
-      .filter((i) => g.worn[i.slot] !== i.id && (!filter || i.slot === filter))
+      .filter((i) => !wearing(g, i) && (!filter || i.slot === filter))
       .sort((a, b) => Number(fresh.has(b.id)) - Number(fresh.has(a.id)) || b.tier - a.tier || b.id - a.id)
   function cell(item, slot) {
     if (!item)
@@ -289,6 +336,7 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
   }
   function gearScreen(s) {
     const bag = pack()
+    const left = worn(g, 'leftRing')
     const item =
       g.gear.find((i) => i.id === selected) ||
       bag[0] ||
@@ -305,6 +353,7 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
           ${rack(['helm', 'amulet', 'ring'])}
         </div>
         <div class="summaryStats">${delta('Melee', s.power)}${delta('Magic', s.magic)}${delta('Armor', s.armor + '%')}${delta('Crit', s.crit + '%')}</div>
+        ${btn(left ? 'item:' + left.id : 'filter:ring', 'Left ring · ' + (left ? describe(left).name : 'Empty'), 'leftRing')}
         <div class="sectionHead">Pack · ${bag.length}
           <select id="gearFilter" aria-label="Filter gear">${Object.entries({ '': 'All slots', ...slots })
             .map(
@@ -387,35 +436,49 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
       fresh.delete(selected)
       detail = true
       focus = compact() ? 'back' : 'item:' + selected
+    } else if (cmd === 'call') {
+      notice = callFind(g, id, modal.querySelector('#note-' + id).value)
+      if (!notice) return
+      save()
     } else if (cmd === 'identify') {
       notice = identify(g, id)
       if (!notice) return
       log(g, notice, 'ice')
       save()
-      focus = 'use:try-' + id
-    } else if (['sell', 'equip', 'forge', 'pin', 'learn', 'appraise', 'cleanse'].includes(cmd)) {
+      focus = (wands.includes(id) ? 'use:zap-' : 'use:try-') + id
+    } else if (['sell', 'equip', 'offhand', 'forge', 'pin', 'learn', 'appraise', 'cleanse'].includes(cmd)) {
       if (cmd === 'sell' && !selling) return
       const message = manage(g, cmd, cmd === 'learn' ? id : selected)
       if (!message) return
-      if (cmd === 'equip') view.dress()
-      if (cmd === 'sell' || cmd === 'equip') {
+      const dressing = cmd === 'equip' || cmd === 'offhand'
+      if (dressing) view.dress()
+      if (cmd === 'sell' || dressing) {
         detail = false
-        if (cmd === 'equip') filter = ''
+        if (dressing) filter = ''
       }
       if (cmd !== 'learn') fresh.delete(selected)
       notice = message
       log(g, message, 'gold')
       save()
-      focus = cmd === 'learn' ? 'learn:' + id : cmd === 'equip' ? 'item:' + selected : cmd
+      focus = cmd === 'learn' ? 'learn:' + id : dressing ? 'item:' + selected : cmd
     }
     selling = cmd === 'offer'
     if (selling) focus = 'cancel'
     sounds.play(cmd === 'forge' || cmd === 'learn' ? 'level' : 'click')
     draw(
       focus,
-      ['pin', 'forge', 'learn', 'offer', 'cancel', 'filter', 'identify', 'appraise', 'cleanse'].includes(
-        cmd,
-      ),
+      [
+        'pin',
+        'forge',
+        'learn',
+        'offer',
+        'cancel',
+        'filter',
+        'call',
+        'identify',
+        'appraise',
+        'cleanse',
+      ].includes(cmd),
     )
   }
   if (fresh.size) {
