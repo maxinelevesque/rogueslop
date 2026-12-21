@@ -409,10 +409,11 @@ function show(which, notice) {
   } else if (which === 'help') {
     title = 'How to Play'
     content =
-      '<p>Recover five relics across the Five Roads. Each town has a market, inn, two quests and its own dungeon. Bring the relic home to unlock the next road.</p><p>Use the magnifier to return to town when safe. The lift remembers your position on each floor. Taking a relic seals it until you carry the relic back through the portals. Guardians can be evaded. Death ends your run.</p><p>Wander the streets for free. Tap a sign to walk there, step into a resident to talk or press Space to interact. Town guide lists every destination. The north gate leads underground, the south gate to the overworld.</p><p class="gold">' +
+      '<p>Recover five relics across the Five Roads. Each town has a market, inn, two contracts, a town project and its own dungeon. Bring the relic home to unlock the next road.</p><p>Use the magnifier to return to town when safe. The lift remembers your position on each floor. Taking a relic seals it until you carry the relic back through the portals. Guardians can be evaded. Death ends your run.</p><p>Wander the streets for free. Tap a sign to walk there, step into a resident to talk or press Space to interact. Town guide lists every destination. The north gate leads underground, the south gate to the overworld.</p><p class="gold">' +
       objective() +
       '</p>' +
       row('Field actions / search', 'X / C') +
+      row('Use a glowing seal', 'U') +
       row('Return to town / journal', 'T / J') +
       row('Shoot an arrow / light oil', 'B / O') +
       row('Move / strafe', 'W A S D') +
@@ -426,6 +427,8 @@ function show(which, notice) {
       row('Wait • recover 3 MP', '. or R') +
       row('Inventory / map / log', 'I / M / L') +
       '<p>On touchscreens, move and turn on the left. Attack or drink a potion on the right. Tap your portrait for inventory, Goldstorm and resting.</p><p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Tap the magnifier for Field actions. Search when you notice a draft or uneven stone. Switch Pickup to Always ask to walk past ordinary loot. Step onto a find to inspect it or choose Take. Walk away to leave it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova freezes ordinary foes for two turns. Guardians thaw after one. Recently thawed enemies resist another freeze for two turns.</p>' +
+      '<p>Stand on a glowing seal and use the action prompt. Each new seal gives a starshard. Talk to the merchant about a town project or spend shards in the Workshop. Oaths and rank-three talent paths last for the run.</p>' +
+      '<p>Guardians change tactics at half health. Red tiles mark the next attack. Step clear before it lands.</p>' +
       '<p>Tap your portrait or press I. Equip matching gear for set bonuses, spend gold to forge it, or sell unlocked spares. Gear changes are free. Supplies take a turn. Each level grants a relic and a talent point.</p>' +
       '<p class="gold">Every turn costs food. In a campaign each ring adds 15% and each bound item adds 50%. Eat a ration at 50 food or less. At 15 food you lose 2 melee. At zero, you lose 1 HP per turn.</p>' +
       '<p>Keys include food. Bats, emus, orcs and griffins drop rations. Buy more in town. Taking optional loot wakes foes within six steps. Linger too long and distant foes start hunting.</p>' +
