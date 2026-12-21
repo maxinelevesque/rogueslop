@@ -197,3 +197,11 @@ Bottom row from left, five quest givers:
 4. A slim young adult androgynous court musician with tawny skin, swept white-blond hair, pink and plum jester cap with bells, white ruffed collar, velvet purple clothing.
 5. Mysterious adult female astronomer with long straight white hair, light olive skin, upright crescent gold circlet with central amethyst and high midnight-blue star-patterned collar.
 ```
+
+### Ranger and Oracle
+
+[The Ranger](assets/ranger.png) and [the Oracle](assets/oracle.png) share a transparent sheet generated with built-in ImageGen. The two square cells were exported at 184 pixels. The quiver, longbow, hood, feather, crescent and robes are original geometry in [hero.js](src/hero.js). The five machines, ground markings and atmospheric particles are rendered in code.
+
+```text
+Create a single 2:1 horizontal sprite atlas with two isolated transparent PNG gothic fantasy class portraits in the same high-end 16-bit pixel art style. Two equal square cells side by side, each containing one complete separate centered shoulder-up bust, each with narrow fully transparent margins on all four sides. Left portrait center x 25%, right portrait center x 75%. Leave a clear transparent vertical gap down the middle. Readable at 64 px. Both are faceless heroes in three-quarter view looking to the right, with luminous narrow cyan eyes set in absolute black shadow, and no other facial features. Rich clustered pixels, thin dark plum outlines, precise angular silhouettes, metallic gold and amethyst edge highlights, jeweled reflections, limited color palette, finely shaded. Left cell: a green woodlands Ranger with forest green pointed folded hood, a long golden hawk feather, intricate brass oak-leaf brooch, brown leather cowl, strap and a short quiver of beautifully fletched arrows protruding above the left shoulder. Right cell: a white-and-midnight blue Oracle priest with elegant high white hood and gold filigree collar, a golden crescent-shaped floating crown over the hood, a glowing third eye jewel in brilliant turquoise set in the gold forehead ornament. Entire crescent visible inside the cell. Cropped at the chest with tapered lower silhouettes. No text, frame, border, logo, glow outside the silhouettes, stray pixels or background.
+```

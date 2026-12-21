@@ -4,7 +4,8 @@ export { labels, effects }
 export const wornAt = (g, i) => (i.slot === 'ring' && g.worn.leftRing === i.id ? 'leftRing' : i.slot)
 export const wearing = (g, i) => g.worn[wornAt(g, i)] === i.id
 export const hasRing = (g, power) => g.gear.some((i) => i.ringPower === power && wearing(g, i))
-export const trueSight = (g) => g.sight > 0 || hasRing(g, 'vision')
+export const trueSight = (g) =>
+  g.hero?.role === 'Oracle' || g.artifact === 3 || g.sight > 0 || hasRing(g, 'vision')
 export const obscured = (g, u) =>
   !!(u.disguised || (u.type === 'phantom' && Math.hypot(g.x - u.x, g.z - u.z) > 1.5)) &&
   !u.revealed &&
@@ -26,7 +27,13 @@ export const bound = (item) => item?.seal === 'cursed'
 export const foodRate = (g) => {
   const curses = g.gear.filter((i) => bound(i) && wearing(g, i)).length
   const ring = g.road ? 15 : 25
-  const rate = (g.road ? 90 : 100) + (g.worn.ring ? ring : 0) + (g.worn.leftRing ? ring : 0) + curses * 50
+  const rate =
+    (g.pact === 1 ? 50 : 0) +
+    (g.artifact === 4 ? 35 : 0) +
+    (g.road ? 90 : 100) +
+    (g.worn.ring ? ring : 0) +
+    (g.worn.leftRing ? ring : 0) +
+    curses * 50
   return hasRing(g, 'sustain') ? Math.ceil(rate / 2) : rate
 }
 

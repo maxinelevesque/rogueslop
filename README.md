@@ -10,6 +10,8 @@ Use Node 22 or newer. Run `npm ci`, then `npm run dev` and open [the local game]
 
 For branch names, commits, checks and pull requests, see [Contributing](CONTRIBUTING.md). Run `npm run check` and then `npm run test:browser` with Chrome installed. GitHub Actions checks PRs and pushes to `main` without deploying.
 
+For a longer balance check, run `npm run balance`. It plays all five classes on seeds 7, 41 and 109 in sequence. Use `npm run balance -- 41` for a single seed. Each JSON line records the outcome, depth, turns, attacks, damage taken, generated gear, food pressure and supplies used. The simulator knows the map, seeks the key or relic and spends heavily on healing. Use these runs to spot changes in difficulty. They cannot predict a new player’s chance of winning.
+
 ## Private hosting on macOS
 
 The live copy uses a per-user LaunchAgent and a private Tailscale Serve HTTPS route. It needs the Mac awake, the hosting user logged in and Tailscale connected. Run `tailscale serve status` for the address. The game uses port 10443.
@@ -32,7 +34,23 @@ You arrive in Briarwick with 30 gold, two rations and a full stomach. Use the mo
 
 Each market stocks food, potions, oil, lenses, arrows, one local specialty and a rare commission available once per town. Bed and supper cost 12 gold and restore HP, mana and food while curing poison and chill. The innkeeper and a local resident each offer a side quest. Check **Quests** or press **J** for the room, floor or task. Even discoveries made before accepting count. Bring a lost item to its owner for 60 gold and two lenses. Finish the innkeeper’s job for 40 gold and four permanent HP.
 
+Open **Conversation** at the market, inn or local office. Each resident remembers your first answer. Ask for six gold or earn local renown. At three renown, prices drop 15%. At five, they drop 25%. Each road also offers a one-time encounter. You can always pass.
+
+In Briarwick, ask Pip about **The sixth bell**. Use two different glowing seals in the Undercrypt and return to choose between hanging a public warning bell and binding it to your shield. A public project decorates the square and gives two rations and two renown. The shield gives five ward on each new floor. Every town has its own version of this choice. You keep the starshards either way.
+
 Use **Field actions → Return to town** or **T** as often as you like between fights. Escape nearby awake foes, marks and snares before calling the lift. The lift remembers each landing, including your position, so you can restock or go back for a missed quest. Town visits and travel cost no food or turns. The street position and the underground position are saved separately.
+
+## Seals and guardians
+
+Step onto a glowing seal and tap the action prompt or press **U**. Each seal gives one starshard on first use. Opening a menu or turning in place leaves the hazard clock still. Red tiles warn of a guardian’s next attack. Move off them before spending another turn on a strike. At half health each guardian changes its attack pattern. You can still steal a relic and escape without killing its guardian.
+
+| Dungeon | What to watch for | What the seal does |
+| --- | --- | --- |
+| Undercrypt | Disturbed graves raise Bone Knights. | Ring the bell to quiet the room and gain six ward. |
+| Brass Furnace | Grates erupt every third turn. | Vent the room and scorch nearby enemies. |
+| Drowned Choir | The tide changes every three turns. Floodwater chills you. | Drain the water and freeze nearby enemies. |
+| Glass Ossuary | Red shards create a hostile reflection. | Shatter the glass to gain true sight and dispel doubles. |
+| Starless Vault | Rifts drain mana. Arch destinations shift every four turns. | Step through a fold to the room named on the prompt. |
 
 ## Heroes and saves
 
@@ -43,8 +61,10 @@ Select **New game** to name a hero, choose a class and pick one of six cloak col
 | Knight | 30 | 12 | 6 | 9 |
 | Arcanist | 24 | 18 | 4 | 12 |
 | Reaver | 34 | 8 | 8 | 7 |
+| Ranger | 28 | 11 | 7 | 8 |
+| Oracle | 26 | 16 | 5 | 10 |
 
-Reavers recover 2 HP on melee kills in addition to any healing from equipment.
+Reavers recover 2 HP on melee kills in addition to any healing from equipment. Rangers start with 16 arrows and make two more on each first descent to a lower floor. Their bow bonus starts at +4 and grows by two damage every three levels. Oracles have true sight and regain one mana per kill.
 
 **Continue** resumes the last active hero. **Saved games** lets you switch among three slots. Each action saves automatically. In the dungeon, use **Settings → Save & return to title** to change heroes. Runs are local to this browser on this device. The tailnet host serves the game files and receives no saves. Clearing site data erases progress.
 
@@ -70,7 +90,9 @@ The first slime in Briarwick guarantees armor. Ordinary enemies without food hav
 
 Weapons and armor can also roll a different base within a set. Daggers get 6 bonus damage when thrown. Maces ignore Ironclad resistance and spears reach three tiles. Longswords, two-handed swords and staves trade melee for magic or raw damage. Armor ranges from leather to plate. Drop unlocked spares on an empty tile or throw a spare weapon, then retrieve it near the impact.
 
-Choose one gift each level (+1 melee, +1 magic and mana, or +5 max HP with a heal) and gain a talent point. The first forge and archive used per dungeon give permanent stat increases. Train **Duelist** for critical hits, **Mystic** for damage against frozen targets, **Warden** for armor or **Alchemist** for stronger potions. Rank three unlocks a mastery bonus. Training lasts for the run. Try a Moonveil set with Mystic, then follow Frost Nova with a bolt against a frozen foe.
+Choose one gift each level (+1 melee, +1 magic and mana, or +5 max HP with a heal) and gain a talent point. The first forge and archive used per dungeon give permanent stat increases. Train **Duelist** for critical hits, **Mystic** for damage against frozen targets, **Warden** for armor or **Alchemist** for stronger potions. At rank three, choose one of two permanent paths for that talent. For example, Warden can grant nine more HP or eight more points of armor. Training lasts for the run. Try a Moonveil set with Mystic, then follow Frost Nova with a bolt against a frozen foe.
+
+Visit the merchant’s **Workshop** to brew potions, craft supplies or make a regional artifact for three starshards and 12 gold. Only one artifact can be active. Switch between owned artifacts for free. Under **Blood bargains**, you can accept one permanent oath per run. Read its cost before confirming. The Hollow Star grants four magic but consumes half an extra food every turn.
 
 **Supplies** holds healing potions, Moon Ether to refill mana, Cinder Bombs to hit nearby foes for 12 damage and Aegis Salt to absorb 8 damage. Valid uses cost a turn. You can also wait or spend 30 gold on Goldstorm here.
 
@@ -113,6 +135,7 @@ Use **Search** near drafts, uneven stone or suspicious chests. It costs one turn
 | Q / E or left / right arrows | Turn without spending a turn |
 | Space or 1 | Strike two tiles ahead, or three with a spear |
 | X / C | Open Field actions / search |
+| U | Activate the seal underfoot |
 | T / J | Call the lift / open the quest journal |
 | Space / M in town | Interact / open the overworld |
 | B / O | Shoot an arrow / light the lantern |
@@ -136,12 +159,15 @@ Walk into an adjacent enemy to attack. Click or tap a monster to strike it or ca
 
 Explore the side wings to find the Cinder Forge for extra sword damage, the Forbidden Archive for stronger magic, and a Moonwell to heal and refill mana. Search the Gilded Hoard, Bone Chapel, Bat Roost, and Amethyst Grotto for supplies. Orange diamonds mark revealed traps. Blood runes deal 4 damage to you or 12 to a monster. You can lure pursuers onto them.
 
+Dusk, night, dawn and day advance every 40 dungeon turns or walking steps in town. A stay at the inn advances two phases. Town weather ranges from fireflies to falling stars. **Settings → Motion effects** controls drifting particles. **Dungeon music** is off by default. Turn it on to hear each region’s theme change with nightfall, combat, guardian fights and the return journey.
+
 The floor title fades after arrival and the message feed clears after a pause. Tap the map for your location or go to Settings → Adventure log for earlier messages. Toggle “Fade titles and messages” in Settings to keep them on screen.
 
 Each valid action gives enemies a turn. Opening panels, turning in place and changing the camera cost nothing.
 
 ## Source
 
+- [Regional seals](src/regions.js), [guardians](src/guardians.js), [town stories](src/stories.js), [workshop](src/workshop.js) and [weather](src/weather.js)
 - [Campaign](src/campaign.js), [regions and relics](src/roads.js), [town interfaces](src/town.js), [street navigation](src/village.js), [3D streets](src/streets.js) and [overworld art](src/landscape.js)
 - [Game rules and progression](src/game.js), [survival and discoveries](src/survival.js) and [floor generation](src/generate.js)
 - [Item catalog](src/catalog.js), [projectiles](src/projectiles.js), [bestiary](src/bestiary.js) and [the return journey](src/expedition.js)
@@ -151,6 +177,6 @@ Each valid action gives enemies a turn. Opening panels, turning in place and cha
 - [Equipment rules and talents](src/equipment.js), [inventory](src/inventory.js) and [item sprites](src/item-art.js)
 - [Procedural art](src/art.js), [room textures](src/rooms.js) and [original asset prompts](ART.md)
 - [Interface](src/main.js), [map](src/map.js) and [audio](src/audio.js)
-- [Simulation tests](test/game.test.js)
+- [Simulation tests](test/game.test.js), [campaign runs](scripts/simulate.mjs) and [balance report](scripts/balance.mjs)
 
 The fonts are Jacquard 12, Pixelify Sans and VT323 under the SIL Open Font License. The font licenses are in [assets/fonts](assets/fonts/). Three.js is MIT licensed. The build includes its license.

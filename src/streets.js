@@ -1,12 +1,13 @@
+import { townSky } from './weather.js'
 import * as T from 'three'
 import { TILE } from './camera.js'
 import { random } from './generate.js'
-import { roads } from './roads.js'
+import { roads, townState } from './roads.js'
 import { costume } from './residents.js'
 
 // Batch the masonry, cobbles and foliage into a handful of instanced draws.
 // The towns share the dungeon camera, party model and movement queue.
-export function buildStreets(scene, plan, site, tex) {
+export function buildStreets(scene, plan, site, tex, g) {
   const { sky, roofs, color } = roads[site],
     dice = random(1129 + site * 123)
   const group = new T.Group(),
@@ -14,24 +15,9 @@ export function buildStreets(scene, plan, site, tex) {
     oldFog = scene.fog
   scene.add(group)
   scene.fog = new T.FogExp2(sky[1], 0.029)
-  const background = document.createElement('canvas')
-  background.width = 512
-  background.height = 256
-  const c = background.getContext('2d'),
-    gradient = c.createLinearGradient(0, 0, 0, 165)
-  sky.forEach((v, i) => gradient.addColorStop(i / 3, v))
-  c.fillStyle = gradient
-  c.fillRect(0, 0, 512, 256)
-  for (let i = 0; i < 215; i++) {
-    c.fillStyle = i % 3 ? '#fff8ee88' : '#fff5d8'
-    c.fillRect(Math.floor(dice() * 512), Math.floor(dice() * 76), i % 7 ? 1 : 2, 1)
-  }
-  const backdrop = new T.CanvasTexture(background)
-  backdrop.colorSpace = T.SRGBColorSpace
-  scene.background = backdrop
-  const sun = new T.DirectionalLight('#ffddac', 2.15)
-  sun.position.set(-6, 10, 5)
-  group.add(sun, new T.HemisphereLight('#fff1ff', '#be8fff', 1.7))
+  const atmosphere = townSky(g, group, scene)
+  // Preserve the original decorative stream when resuming a saved village.
+  for (let i = 0; i < 430; i++) dice()
   const stone = ['#554961', '#6d6078', '#7f6f84', '#8d8093']
   const dark = '#301c39',
     oak = '#763f39',
@@ -355,6 +341,30 @@ export function buildStreets(scene, plan, site, tex) {
       cone(a, 4, b, 0.77, 0.69, 0.77, roofs[0])
       light(a, 3.31, b, '#ff9135', 4.5)
     }
+  // The square keeps its festival lanterns after a homecoming. Choosing
+  // the public project adds embroidered pennants above the stalls.
+  const life = townState(g)
+  if (life.secured || life.choice === 'town')
+    for (const side of [-1, 1]) {
+      for (const z of [-7.4, 6.4]) {
+        const x = side * 7.15
+        box(x, 2.3, z, 0.14, 4.6, 0.14, gold)
+        if (life.choice === 'town') {
+          box(x + side * 0.8, 3.71, z, 1.52, 1.29, 0.11, color)
+          box(x + side * 0.8, 3.71, z, 0.54, 0.54, 0.17, cream, 0, 0.785)
+          box(x + side * 0.8, 3.12, z, 1.56, 0.13, 0.2, gold)
+        }
+        if (life.secured) {
+          for (let j = 0; j < 4; j++) {
+            const y = 5.6 - 0.17 * j
+            box(x - side * j * 1.86, y, z, 0.61, 0.78, 0.61, j % 2 ? color : '#ffcd61', 0.6)
+            box(x - side * j * 1.86, y + 0.4, z, 0.59, 0.14, 0.59, oak, 0.6)
+            light(x - side * j * 1.86, y, z, '#ffae48', 2.65)
+            box(x - side * (j + 0.5) * 1.86, y + 0.53, z, 1.9, 0.06, 0.07, oak, 0, 0.09 * side)
+          }
+        }
+      }
+    }
   batch(group, new T.BoxGeometry(), blocks)
   batch(group, new T.ConeGeometry(1, 1, 5), roofsAndTrees)
   for (let i = 0; i < 3; i++) {
@@ -378,6 +388,7 @@ export function buildStreets(scene, plan, site, tex) {
   }
   return {
     update(t, hero) {
+      atmosphere.update(t)
       for (const [i, { root, face }] of people.entries()) {
         root.rotation.y = Math.atan2(hero.x - root.position.x, hero.z - root.position.z)
         face.position.y = 26 + 0.16 * Math.sin(t * 2 + i)
@@ -401,7 +412,7 @@ export function buildStreets(scene, plan, site, tex) {
         if (!o.isSprite) o.geometry?.dispose()
         o.material?.dispose()
       })
-      backdrop.dispose()
+      atmosphere.backdrop.dispose()
       scene.background = oldSky
       scene.fog = oldFog
     },

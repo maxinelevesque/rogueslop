@@ -1,4 +1,5 @@
 import { buildStreets } from './streets.js'
+import { classes } from './saves.js'
 import { roads } from './roads.js'
 import { labels, obscured, visionRange } from './survival.js'
 import { findIcon } from './catalog.js'
@@ -21,6 +22,7 @@ async function textures() {
     'floor',
     'stone',
     ...Object.keys(looks),
+    ...classes.map((c) => c.icon),
     'candles',
     'bones',
     'crystal',
@@ -88,6 +90,13 @@ async function textures() {
 }
 const pi = Math.PI
 const species = Object.keys(monsters)
+const dustColors = [
+  [0.37, 0.94, 0.68],
+  [1, 0.38, 0.09],
+  [0.41, 0.87, 1],
+  [1, 0.25, 0.52],
+  [0.72, 0.53, 1],
+]
 const lerp = T.MathUtils.lerp
 const vec = () => new T.Vector3()
 const ndc = (v) => ({ x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * innerHeight })
@@ -198,6 +207,7 @@ export async function createView(canvas, g, settings) {
   const seeds = Array.from({ length: count }, () => [Math.random(), Math.random(), Math.random()])
   const bursts = []
   function dust(t) {
+    const palette = dustColors[g.road?.site ?? 0]
     particles.visible = motion()
     for (let i = 0; i < count; i++) {
       const [a, b, c] = seeds[i],
@@ -216,11 +226,11 @@ export async function createView(canvas, g, settings) {
         pos.setXYZ(
           i,
           Math.round(pivot.x / 24 - a + 0.5) * 24 + (a - 0.5) * 24 + Math.cos(t * 0.55 + i) * 0.4,
-          (c * 5 + t * 0.14) % 5.8,
+          (c * 5 + t * (g.road?.site === 1 ? 0.83 : 0.14)) % 5.8,
           Math.round(pivot.z / 24 - b + 0.5) * 24 + (b - 0.5) * 24,
         )
         const f = 0.48 + 0.43 * Math.sin(i + t * 2.1)
-        col.setXYZ(i, f, 0.42 * f, 0.82 * f)
+        col.setXYZ(i, palette[0] * f, palette[1] * f, palette[2] * f)
       }
     }
     pos.needsUpdate = col.needsUpdate = true
@@ -335,7 +345,7 @@ export async function createView(canvas, g, settings) {
     mode = 'town'
     dress()
     scene.add(shade)
-    hall = buildStreets(scene, plan, g.road.site, tex)
+    hall = buildStreets(scene, plan, g.road.site, tex, g)
     travel = movement(p)
     sightlines = { tiles: { ...plan.tiles } }
     for (const gate of plan.stops.slice(3)) sightlines.tiles[gate.x + ',' + gate.z] = true
@@ -469,14 +479,18 @@ export async function createView(canvas, g, settings) {
       m.visible = s.visible = distance(g, u) <= range && (!hidden || !!chest)
       const real = likeness(u)
       const mask = g.visions && !u.boss ? species[(g.turn + u.uid * 13) % species.length] : real
-      const map = chest ? tex.chest : tex[mask]
+      const map = chest
+        ? tex.chest
+        : u.echo && !g.visions
+          ? tex[classes.find((c) => c.name === g.hero.role).icon]
+          : tex[mask]
       // Refit both the silhouette and its shadow on reveals, polymorphs and visions.
       const [height, hover] = looks[mask]
       const h = chest ? 1.05 : height * (u.elite ? 1.18 : 1)
       const w = (map.image.width / map.image.height) * h
-      const floating = chest ? 0 : hover
+      const floating = chest ? 0 : u.echo ? 0.35 : hover
       m.material.map = map
-      const label = mask !== real ? '???' : nameOf(u)
+      const label = mask !== real ? '???' : nameOf(u) + (u.boss && u.hp * 2 <= u.max ? ' · II' : '')
       if (tag.firstChild.textContent !== label) tag.firstChild.textContent = label
       const phase = motion() && !u.frozen ? t * 3 + u.uid * 1.7 : 0
       const fly = floating > 0,
@@ -495,7 +509,19 @@ export async function createView(canvas, g, settings) {
       m.rotation.z = motion() ? Math.sin(phase) * (fly ? 0.061 : 0.01) + Math.sin(c.hit * pi * 3) * 0.09 : 0
       m.scale.set(w * (1 - breath) * factor, h * (1 + breath) * factor, 1)
       s.scale.setScalar(w)
-      m.material.color.set(chest ? 0xffffff : u.frozen ? 0x72eaff : u.elite ? 0xffbe65 : 0xffffff)
+      m.material.color.set(
+        chest
+          ? 0xffffff
+          : u.frozen
+            ? 0x72eaff
+            : u.echo
+              ? 0xff70ce
+              : u.boss && u.hp * 2 <= u.max
+                ? 0xff9977
+                : u.elite
+                  ? 0xffbe65
+                  : 0xffffff,
+      )
       if (c.hit > 0.4) m.material.color.multiplyScalar(2.5)
       s.position.set(c.x, 0.046, c.z)
       if (!fly) {
@@ -643,6 +669,11 @@ export async function createView(canvas, g, settings) {
     focus = null
     const targets = []
     for (const fx of list) {
+      if (fx.kind === 'summon') {
+        const unit = g.units.find((u) => u.uid === fx.uid)
+        if (unit) characters.push(spawn(unit))
+      }
+      if (fx.kind === 'phase' && motion()) burst(vec().set(fx.x * TILE, 1.8, fx.z * TILE), 0xff9933, true)
       const c = characters.find((o) => o.unit.uid === fx.uid)
       if (fx.kind === 'turn' || fx.kind === 'step') travel.push(g)
       if (fx.kind === 'swing') swing = 1

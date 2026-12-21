@@ -1,4 +1,7 @@
+import { atLandmark, invokeLabel, terrainHint } from './regions.js'
 import { place, region, roads, townState, contract } from './roads.js'
+import { craft, pacts } from './workshop.js'
+import { crossing, travelChoice, respond } from './stories.js'
 import { purchase, liftLabel } from './campaign.js'
 import { village, street, walk, route, nearby } from './village.js'
 import { town, townPanel, promptStreet } from './town.js'
@@ -57,7 +60,7 @@ const options = {
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   ...storage.get('settings'),
 }
-const sounds = audio(options)
+const sounds = audio(options, () => (screen === 'town' || screen === 'play' ? g : null))
 let view,
   bag,
   panel = '',
@@ -177,6 +180,7 @@ function fieldNotices() {
   document.body.classList.toggle('visions', !!g.visions)
   document.body.classList.toggle('dark', isDark(g) || !!g.blindness)
   if (g.units.some((u) => inBlast(u.mark, g))) danger.push('Marked! Move')
+  if (terrainHint(g)) danger.push(terrainHint(g))
   if (g.snare) danger.push('Held ' + g.snare)
   if (g.blindness) danger.push('Blind ' + g.blindness)
   else if (isDark(g)) danger.push('Dark · Light oil')
@@ -188,6 +192,18 @@ function fieldNotices() {
   $('#danger').hidden = !danger.length
   $('#danger').textContent = danger.slice(0, 2).join(' · ')
   const take = $('#take')
+  const seal = atLandmark(g)
+  if (seal && !item) {
+    take.hidden = false
+    take.dataset.action = 'invoke'
+    take.innerHTML =
+      '<span>' +
+      invokeLabel(g, seal) +
+      '<small>1 turn' +
+      (seal.harvested ? '' : ' · +1 starshard') +
+      '</small></span>'
+    return
+  }
   take.hidden = !item
   if (!item) return
   const full = item.label && !item.ward && pouchCount(g) >= pouchSize
@@ -298,7 +314,10 @@ function show(which, notice) {
   let title, content
   const head = screen === 'home' || g.status === 'play'
   if (
+    which === 'workshop' ||
+    which.startsWith('pledge-') ||
     which.startsWith('talk-') ||
+    which.startsWith('crossing-') ||
     ['journal', 'lift-list', 'homecoming', 'retirement'].includes(which) ||
     (which === 'won' && g.road)
   ) {
@@ -390,10 +409,11 @@ function show(which, notice) {
   } else if (which === 'help') {
     title = 'How to Play'
     content =
-      '<p>Recover five relics across the Five Roads. Each town has a market, inn, two quests and its own dungeon. Bring the relic home to unlock the next road.</p><p>Use the magnifier to return to town when safe. The lift remembers your position on each floor. Taking a relic seals it until you carry the relic back through the portals. Guardians can be evaded. Death ends your run.</p><p>Wander the streets for free. Tap a sign to walk there, step into a resident to talk or press Space to interact. Town guide lists every destination. The north gate leads underground, the south gate to the overworld.</p><p class="gold">' +
+      '<p>Recover five relics across the Five Roads. Each town has a market, inn, two contracts, a town project and its own dungeon. Bring the relic home to unlock the next road.</p><p>Use the magnifier to return to town when safe. The lift remembers your position on each floor. Taking a relic seals it until you carry the relic back through the portals. Guardians can be evaded. Death ends your run.</p><p>Wander the streets for free. Tap a sign to walk there, step into a resident to talk or press Space to interact. Town guide lists every destination. The north gate leads underground, the south gate to the overworld.</p><p class="gold">' +
       objective() +
       '</p>' +
       row('Field actions / search', 'X / C') +
+      row('Use a glowing seal', 'U') +
       row('Return to town / journal', 'T / J') +
       row('Shoot an arrow / light oil', 'B / O') +
       row('Move / strafe', 'W A S D') +
@@ -407,6 +427,8 @@ function show(which, notice) {
       row('Wait • recover 3 MP', '. or R') +
       row('Inventory / map / log', 'I / M / L') +
       '<p>On touchscreens, move and turn on the left. Attack or drink a potion on the right. Tap your portrait for inventory, Goldstorm and resting.</p><p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Tap the magnifier for Field actions. Search when you notice a draft or uneven stone. Switch Pickup to Always ask to walk past ordinary loot. Step onto a find to inspect it or choose Take. Walk away to leave it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova freezes ordinary foes for two turns. Guardians thaw after one. Recently thawed enemies resist another freeze for two turns.</p>' +
+      '<p>Stand on a glowing seal and use the action prompt. Each new seal gives a starshard. Talk to the merchant about a town project or spend shards in the Workshop. Oaths and rank-three talent paths last for the run.</p>' +
+      '<p>Guardians change tactics at half health. Red tiles mark the next attack. Step clear before it lands.</p>' +
       '<p>Tap your portrait or press I. Equip matching gear for set bonuses, spend gold to forge it, or sell unlocked spares. Gear changes are free. Supplies take a turn. Each level grants a relic and a talent point.</p>' +
       '<p class="gold">Every turn costs food. In a campaign each ring adds 15% and each bound item adds 50%. Eat a ration at 50 food or less. At 15 food you lose 2 melee. At zero, you lose 1 HP per turn.</p>' +
       '<p>Keys include food. Bats, emus, orcs and griffins drop rations. Buy more in town. Taking optional loot wakes foes within six steps. Linger too long and distant foes start hunting.</p>' +
@@ -517,7 +539,7 @@ function flash(color) {
 function animate(list) {
   view.effects(list)
   for (const e of list) {
-    sounds.play(e.kind)
+    sounds.play(e.kind, e)
     if (e.kind === 'swing' && options.motion && !options.thirdPerson)
       $('#rightHand img').animate(
         [
@@ -598,7 +620,7 @@ function preview() {
   const c = roleOf(draft)
   if (!$('#roles').childElementCount)
     $('#roles').innerHTML = classes
-      .map((item, i) => button('role-' + i, picture(item.icon) + item.name, 'role'))
+      .map((item, i) => button('role-' + i, picture(item.icon) + '<span>' + item.name + '</span>', 'role'))
       .join('')
   if (!$('#dyes').childElementCount)
     $('#dyes').innerHTML = dyes
@@ -621,7 +643,7 @@ function preview() {
   ]) {
     Array.from($('#' + id).children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === active)))
   }
-  $('#specialty').textContent = c.title
+  $('#specialty').textContent = c.name + ' · ' + c.title
   $('#attributes').innerHTML = [
     ['HP', c.hp],
     ['MP', c.mp],
@@ -665,6 +687,7 @@ function streetStep(action) {
   const p = street(g),
     result = walk(plan, p, action)
   if (result?.moved) {
+    if (action !== 'left' && action !== 'right') g.skySteps = (g.skySteps || 0) + 1
     view.walk(p)
     promptStreet($('#town'), g, plan)
     $('#unsaved').hidden = book.save(slot, g)
@@ -739,6 +762,15 @@ function input(action, uid) {
       sounds.play('click')
       return drawTown()
     }
+    if (cmd === 'travel' && crossing(g, n)) return show('crossing-' + n)
+    if (cmd === 'pass') {
+      if (panel !== 'crossing-' + n || !travelChoice(g, n, action.split('-')[2])) return
+      if (townAction(g, 'travel', n)) {
+        sounds.play('level')
+        return resume()
+      }
+      return
+    }
     if (['enter', 'travel', 'retire'].includes(cmd)) {
       if (!townAction(g, cmd, n)) return
       sounds.play(cmd === 'enter' ? 'descend' : 'level')
@@ -747,6 +779,30 @@ function input(action, uid) {
     if (cmd === 'talk' || action === 'lift-list' || action === 'retirement') {
       sounds.play('click')
       return show(action)
+    }
+    if (action === 'workshop' || (cmd === 'pledge' && g.pact == null && pacts[n])) return show(action)
+    if (['mix', 'attune', 'oath'].includes(cmd)) {
+      if (cmd === 'oath' ? panel !== 'pledge-' + n : panel !== 'workshop') return
+      const result = craft(g, cmd, n)
+      if (!result) return
+      log(g, result, 'gold')
+      save()
+      sounds.play('level')
+      const top = modal.scrollTop
+      show('workshop', result)
+      modal.scrollTop = top
+      return
+    }
+    if (cmd === 'reply' && panel === 'talk-' + n) {
+      const result = respond(g, n, action.split('-')[2])
+      if (result) {
+        log(g, result, 'gold')
+        if (townState(g).choice === 'town') view.village(plan, street(g))
+        save()
+        sounds.play('loot')
+        show(panel, '◆ ' + result)
+      }
+      return
     }
     if (cmd === 'buy' || cmd === 'contract') {
       const message = cmd === 'buy' ? purchase(g, param) : contract(g, n)
@@ -785,8 +841,13 @@ function input(action, uid) {
     if (cmd === 'create') return create(i)
     if (cmd === 'spin') return view.spin(num === 'left' ? -1 : 1)
     if (cmd === 'role' || cmd === 'dye') {
-      if (cmd === 'role') draft.role = classes[i].name
-      else draft.dye = i
+      if (cmd === 'role') {
+        draft.role = classes[i].name
+        if (!draft.customDye) draft.dye = [0, 1, 0, 3, 5][i]
+      } else {
+        draft.dye = i
+        draft.customDye = true
+      }
       return preview()
     }
   }
@@ -859,6 +920,7 @@ function input(action, uid) {
 }
 const keys = {
   x: 'field',
+  u: 'invoke',
   j: 'journal',
   t: 'lift',
   c: 'search',

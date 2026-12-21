@@ -11,16 +11,27 @@ import {
   allHome,
   retreatBlock,
 } from './roads.js'
+import { discount } from './stories.js'
+import { decorate } from './regions.js'
 import { generate } from './generate.js'
 import { stats, award, lootDice, describe } from './equipment.js'
+
+const floorSeed = (g) => regionSeed(g) ^ Math.imul(g.floor, 0x239b961b)
+
+// Old landings retain their exact layout, monsters and rewards. Add seals only
+// after unpacking the floor, and never re-roll one that has already been used.
+export function ensureLandmarks(g) {
+  if (g.road && g.rooms?.length >= 3 && !g.rooms.some((r) => r.landmark))
+    decorate(g, g.road.site, floorSeed(g))
+}
 
 // The five encounter tiers are independent of the lift's floor numbers.
 // Distinct seeds prevent the later tiers from repeating the same layout.
 export function dungeonFloor(g, monsters) {
   const r = region(g),
     last = g.floor === r.depth
-  const seed = regionSeed(g) ^ Math.imul(g.floor, 0x239b961b)
-  const floor = generate(seed, rank(g), last, monsters)
+  const seed = floorSeed(g)
+  const floor = generate(seed, rank(g), last, monsters, g.road.site)
   const extra =
     g.road.site * 7 +
     g.road.site ** 2 +
@@ -55,6 +66,7 @@ export function dungeonFloor(g, monsters) {
     floor.loot.push({ type: 'relic', name: r.relic, x: vault.x, z: vault.z })
   }
   if (g.floor === r.on) addErrand(floor, r)
+  decorate(floor, g.road.site, seed)
   return floor
 }
 function addErrand(floor, r) {
@@ -133,7 +145,9 @@ export function changeTown(g, n, makeFloor) {
   return true
 }
 export function registerFloor(g) {
+  if (g.road.towns[0].choice === 'self') g.barrier = Math.max(g.barrier, 5)
   const s = townState(g)
+  if (g.hero.role === 'Ranger' && g.floor > 1 && g.floor > s.deep) g.arrows += 2
   s.deep = Math.max(s.deep, g.floor)
   progress(g, 'depth', s.deep)
 }
@@ -157,9 +171,13 @@ export const market = {
 }
 export const stock = (g) => ['rations', 'potions', 'arrows', 'oil', 'lenses', region(g).specialty, 'kit']
 export const commission = (g) => ['weapon', 'armor', 'ring', 'helm', 'amulet'][g.road.site]
+export function localPrice(g, key) {
+  return Math.ceil((market[key][1] * (100 - discount(townState(g)))) / 100)
+}
 export function purchase(g, key) {
   if (!g.inTown || g.status !== 'play' || !['rest', ...stock(g)].includes(key)) return
-  const [name, price, amount] = market[key]
+  const [name, , amount] = market[key]
+  const price = localPrice(g, key)
   const s = townState(g)
   if (g.gold < price || (key === 'kit' && s.sold)) return
   if (key === 'rest') {
@@ -168,6 +186,7 @@ export function purchase(g, key) {
     g.hp = hero.maxHp
     g.mp = hero.maxMp
     g.food = 120
+    g.skySteps = (g.skySteps || 0) + 80
     g.poison = g.chill = 0
   } else if (key === 'kit') {
     const gear = award(g, lootDice(g, g.road.site, 0, 655), {

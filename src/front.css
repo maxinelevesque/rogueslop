@@ -423,8 +423,8 @@ body:not(.play) :is(#hud, #arms, #labels, #vignette, #flash),
 }
 #roles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
+  grid-template-columns: repeat(5, minmax(0,1fr));
+  gap: clamp(3px, .6vw, 8px);
 }
 .role {
   display: grid;
@@ -739,5 +739,27 @@ body:not(.play) :is(#hud, #arms, #labels, #vignette, #flash),
   }
   #begin {
     min-height: 43px;
+  }
+}
+
+#roles .role {
+  min-width: 0;
+  min-height: 46px;
+  align-items: center;
+  align-content: center;
+  font-size: clamp(15px, 1.06rem, 21px);
+}
+#roles img {
+  max-width: 100%;
+  object-fit: contain;
+}
+#specialty { font-size: clamp(16px, min(4.6vw, 1.18rem), 24px); }
+@media (max-width: 700px), (max-height: 580px) {
+  #roles span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

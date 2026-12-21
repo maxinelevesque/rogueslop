@@ -1,3 +1,4 @@
+import { forecast } from './sky.js'
 import { street, nearby } from './village.js'
 import { spriteURL } from './assets.js'
 import { atlas, skyline, stops } from './landscape.js'
@@ -12,7 +13,9 @@ import {
   quest,
   retireValue,
 } from './roads.js'
-import { market, stock, commission } from './campaign.js'
+import { workshop } from './workshop.js'
+import { stories, tale, crossing, standing } from './stories.js'
+import { market, stock, commission, localPrice } from './campaign.js'
 import { stats } from './equipment.js'
 import { chambers } from './generate.js'
 import { icon } from './item-art.js'
@@ -103,7 +106,7 @@ export function town(el, g, mode, selected, plan) {
       ? roadMap(g, selected)
       : `<div class="townBody">
     <div class="village"><canvas aria-hidden="true"></canvas>${b('walk', '← Walk around', 'walkAgain')}
-      <div><span class="roadLabel">TOWN 0${site + 1}  ·  ${completed(g)} / 5 RELICS</span><h1>${r.town}</h1></div>
+      <div><span class="roadLabel">${s.secured ? 'RESTORED' : 'TOWN 0' + (site + 1)}  ·  ${completed(g)} / 5 RELICS</span><h1>${r.town}</h1></div>
     </div>
     <div class="townFoot">
       <div class="residents">${actions
@@ -163,7 +166,8 @@ function contractCard(g, i, talk = false) {
   ${talk ? (state === 'done' ? '<p class="heal">Thank you, traveller.</p>' : b('contract-' + i, state === 'new' ? 'Accept quest' : q.ready ? 'Claim reward' : 'In progress', 'tab', state === 'active' && !q.ready)) : ''}</article>`
 }
 function wares(g, key) {
-  const [name, price, , art, info] = market[key]
+  const [name, , , art, info] = market[key]
+  const price = localPrice(g, key)
   const s = townState(g),
     sold = key === 'kit' && s.sold
   const owned = key in g.supplies ? g.supplies[key] : g[key]
@@ -193,6 +197,18 @@ export function townPanel(g, which, notice = '') {
   const r = region(g),
     s = townState(g),
     site = g.road.site
+  if (which === 'workshop' || which.startsWith('pledge-'))
+    return workshop(g, b, notice, which === 'workshop' ? undefined : Number(which.split('-')[1]))
+  if (which.startsWith('crossing-')) {
+    const n = Number(which.split('-')[1])
+    const { name, text, offer } = crossing(g, n)
+    return [
+      name,
+      `<section class="waystop"><div class="roadLabel">ON THE ROAD TO ${roads[n].town.toUpperCase()}</div>${icon('coffer', roads[n])}<p>${text}</p>
+    ${b('pass-' + n + '-accept', offer[0], 'tab', g[offer[1]] < offer[2])}
+    ${b('pass-' + n + '-pass', 'Keep travelling', 'tab')}</section>`,
+    ]
+  }
   const ledger = `<div class="roadLedger" role="status"><span>${notice}</span><b>${g.gold}g</b></div>`
   if (which.startsWith('talk-')) {
     const i = Number(which.at(-1))
@@ -201,9 +217,17 @@ export function townPanel(g, which, notice = '') {
       [r.trade, r.inn, r.office][i],
       content +
         ledger +
+        (i === 0 ? b('workshop', 'Workshop · ' + (g.shards || 0) + ' shards', 'tab') : '') +
+        '<details class="hearth" ' +
+        (notice && notice.startsWith('◆') ? 'open' : '') +
+        '><summary>Conversation · ' +
+        standing(s) +
+        '</summary>' +
+        tale(g, i, b) +
+        '</details>' +
         (i === 0
           ? '<p>“' +
-            r.greeting +
+            (s.secured ? stories[site].dawn : r.greeting) +
             '”</p>' +
             stock(g)
               .map((k) => wares(g, k))
@@ -216,8 +240,9 @@ export function townPanel(g, which, notice = '') {
   if (which === 'journal')
     return [
       'Quest journal',
-      `<p class="gold">${r.town} · ${r.dungeon}</p>
+      `<p class="gold">${r.town} · ${r.dungeon}</p><p>${forecast(g)}</p>
     <p>${s.secured ? r.relic + ' recovered.' : g.returning ? 'Bring the ' + r.relic + ' to the first portal.' : 'Take the ' + r.relic + ' from the north vault on floor ' + r.depth + '. Evade or defeat ' + r.guardian + '.'}</p>
+    ${tale(g, 0, b, true)}${g.inTown ? b('talk-0', 'Speak to ' + r.folk[0], 'tab') : ''}
     ${[0, 1].map((i) => contractCard(g, i) + (g.inTown ? b('talk-' + (2 - i), 'Speak to ' + r.folk[2 - i], 'tab') : '')).join('')}
     <p class="gold">Treasury · ${completed(g)}/5</p>
     ${roads.map((p, i) => '<div class="row"><span>' + p.relic + '</span><span>' + (g.road.towns[i].secured ? 'Home' : i === site && g.returning ? 'Carrying' : p.town) + '</span></div>').join('')}`,
@@ -232,7 +257,7 @@ export function townPanel(g, which, notice = '') {
   if (which === 'homecoming')
     return [
       'Relic recovered',
-      `<div class="relicPrize">${icon('amulet', r)}</div><p class="gold">${r.relic} · ${r.town}</p>
+      `<div class="relicPrize">${icon('amulet', r)}</div><p class="gold">${r.relic} · ${r.town}</p><p>${stories[site].dawn}</p>
     <p>${s.stolen ? 'You slipped away with the relic while ' + r.guardian + ' still lived.' : r.guardian + ' has fallen.'} ${allHome(g) ? 'Dawn breaks over the Five Roads. Settle any last debts or retire in glory.' : 'The road to ' + roads[site + 1].town + ' is open.'}</p>` +
         b(allHome(g) ? 'retirement' : 'roads', allHome(g) ? 'See your legacy' : 'View the road', 'tab') +
         b('close', 'Visit town', 'tab'),

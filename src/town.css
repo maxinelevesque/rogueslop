@@ -748,3 +748,30 @@ body.walking .roadTop {
   content: '✓';
   color: var(--local);
 }
+
+.hearth {
+  margin: .65rem auto;
+  border: 1px solid #795985;
+  background: linear-gradient(110deg, #302141, #19102d);
+  text-align: left;
+}
+.hearth summary {
+  padding: .72rem;
+  min-height: 46px;
+  color: var(--local);
+  cursor: pointer;
+}
+.hearth .errand { margin: 0; border: 0; padding: .7rem; }
+.hearth .errand strong { display: block; margin-top: .85rem; }
+.hearth .tab, .waystop .tab {
+  min-height: 48px;
+  height: auto;
+  white-space: normal;
+  padding: .6rem;
+}
+.waystop > svg { width: 5rem; height: 5rem; margin: 1.2rem auto .25rem; }
+.domainNote { border-top: 1px solid #614c72; padding: .72rem 0; color: #efd8fc; }
+.domainNote b { color: var(--gold); }
+.bench h3 { margin: 1.1rem 0 .4rem; color: var(--local); font: 1.18rem Pixel, monospace; }
+.bench .ware em { max-width: 32%; font-size: 1.15rem; text-align: right; }
+.roadLedger b { flex-shrink: 0; }

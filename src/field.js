@@ -1,3 +1,6 @@
+import { domains, atLandmark, invokeLabel, landmarkStory } from './regions.js'
+import { guardians } from './guardians.js'
+import { roomAt } from './generate.js'
 import { region, carriers, retreatBlock } from './roads.js'
 import { icon } from './item-art.js'
 import { findIcon, wands, labels, effects } from './catalog.js'
@@ -76,7 +79,12 @@ export function fieldPanel(g) {
       )
     })
     .join('')
+  const seal = atLandmark(g),
+    domain = domains[g.road?.site]
+  const boss = g.road && g.units.find((u) => u.boss && u.awake)
   return `<div class="fieldPanel">${ground}
+    ${seal ? btn('invoke', invokeLabel(g, seal) + ' · 1 turn') : ''}
+    ${boss ? '<div class="gold">' + region(g).guardian + ' · ' + guardians[g.road.site][2] + '</div>' : ''}
     ${danger ? '<div class="gold">' + danger + '</div>' : ''}
     ${isDark(g) ? '<div class="violet">Dark chamber · Visibility reduced</div>' : ''}
     ${status ? '<div class="ice">' + status + '</div>' : ''}
@@ -90,6 +98,7 @@ export function fieldPanel(g) {
     ${g.road ? `<div class="fieldGrid">${btn('lift', 'Return to town', !!retreatBlock(g))}${btn('journal', 'Quests')}</div><small>${retreatBlock(g) || 'Return to ' + region(g).town + '. The lift remembers this tile.'}</small>` : ''}
     ${rods}
     <div class="fieldGrid">${btn('supplies', 'Supplies')}${btn('bestiary', 'Bestiary')}</div>
+    ${domain ? '<section class="domainNote"><b>' + domain.name + '</b> · ' + domain.risk + ' ' + domain.boon + '<small>' + landmarkStory(roomAt(g)) + '</small></section>' : ''}
     ${btn('pickup-mode', 'Pickup · ' + (g.manual ? 'Always ask' : 'Auto for basics'))}
     <small>${g.manual ? 'Choose Take for every find, including keys and gold.' : 'Walk over keys, gold and room rewards. Other finds wait for you to choose Take.'}</small>
   </div>`
