@@ -1,5 +1,6 @@
 // Permanent gains (including old saves) stay on the hero. Equipment is always
 // calculated from the items currently worn, never added to the saved base twice.
+import { regionSeed, rank } from './roads.js'
 import { random } from './generate.js'
 import { arms, ringPowers } from './catalog.js'
 import { bound, provisionSurvival, wornAt, wearing } from './survival.js'
@@ -32,7 +33,7 @@ export const attributes = {
 }
 export const explanation = {
   power: 'Damage with strikes and bump attacks.',
-  magic: 'Void Bolt damage. Nova deals 5 less.',
+  magic: 'Void Bolt damage. Frost Nova deals 56% to each foe.',
   maxHp: 'A larger life pool. Heal to fill it.',
   maxMp: 'A larger mana pool. Rest to fill it.',
   armor: 'Reduces incoming hits, up to 60%. Fractions carry over.',
@@ -180,7 +181,7 @@ export function provision(g) {
 // or reloading before a kill, cannot reroll it or disturb the dungeon layout.
 export function lootDice(g, x, z, salt) {
   let seed =
-    g.seed ^
+    regionSeed(g) ^
     Math.imul(g.floor, 0x9e3779b1) ^
     Math.imul(x + 73 * z, 0x85ebca6b) ^
     Math.imul(salt, 0x27d4eb2d)
@@ -192,7 +193,7 @@ export function award(g, dice, { slot, house, minTier = 0 } = {}) {
   const rolled = !house
   house ??= pick(Object.keys(houses))
   slot ??= pick(Object.keys(slots))
-  const roll = dice() + 0.065 * (g.floor - 1)
+  const roll = dice() + 0.065 * (rank(g) - 1)
   const tier = Math.max(minTier, roll < 0.42 ? 0 : roll < 0.8 ? 1 : roll < 0.98 ? 2 : 3)
   const pattern = rolled && arms[slot] && dice() < 0.6 ? Math.floor(dice() * arms[slot].length) : undefined
   const primary = pattern !== undefined ? arms[slot][pattern][1] : houses[house].pieces[slot][1]

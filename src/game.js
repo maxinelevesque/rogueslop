@@ -1,3 +1,25 @@
+import {
+  region,
+  rank,
+  progress,
+  newRoad,
+  campaignDepth,
+  townState,
+  restoreFloor,
+  storeFloor,
+  retreatBlock,
+  carriers,
+  enemyPower,
+} from './roads.js'
+import {
+  dungeonFloor,
+  changeTown,
+  startVisit,
+  callLift,
+  registerFloor,
+  retire,
+  joinRoad,
+} from './campaign.js'
 import { adventurer, classes } from './saves.js'
 import { provision, stats, award, describe, lootDice, worn } from './equipment.js'
 import { bestiary, flying, inBlast, breathLine } from './bestiary.js'
@@ -81,8 +103,16 @@ export const gifts = [
   ['bolt', 'Black Star', 'Spells deal 3 more damage. Gain 3 max mana.'],
   ['potion', 'Vital Blood', 'Gain 8 max health and heal 16 HP.'],
 ]
+export const giftsFor = (g) =>
+  g.road
+    ? [
+        ['sword', 'Whetstone', 'Gain 1 melee damage.'],
+        ['bolt', 'Black Star', 'Gain 1 spell damage and 1 max mana.'],
+        ['potion', 'Vital Blood', 'Gain 5 max HP and heal 10 HP.'],
+      ]
+    : gifts
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export function newGame(seed = Math.floor(Math.random() * 4294967296), identity, grave) {
+export function newGame(seed = Math.floor(Math.random() * 4294967296), identity, grave, campaign = false) {
   const hero = adventurer(identity)
   const { hp, mp, power, magic } = classes.find((c) => c.name === hero.role)
   const g = {
@@ -108,14 +138,32 @@ export function newGame(seed = Math.floor(Math.random() * 4294967296), identity,
   }
   if (grave) g.grave = grave
   provision(g)
+  if (campaign) Object.assign(g, { road: newRoad(), inTown: true, gold: 30, rations: 2, food: 120 })
   makeFloor(g)
   log(g, 'Tap your portrait to choose a ring.', 'ice')
   return g
 }
+export const newCampaign = (seed, identity, grave) => newGame(seed, identity, grave, true)
+export function continueCampaign(g) {
+  joinRoad(g, monsters)
+  return g
+}
+export function townAction(g, action, n) {
+  if (!g.road || !g.inTown || g.status !== 'play') return false
+  if (action === 'travel') return changeTown(g, n, makeFloor)
+  if (action === 'retire') return retire(g, log)
+  if (action !== 'enter' || !startVisit(g, n)) return false
+  // When emerging from the north arch, face back towards the square.
+  const street = townState(g).street
+  if (street?.x === 0 && street.z === -4 && street.dir === 0) street.dir = 2
+  reveal(g)
+  log(g, region(g).dungeon + ' · Floor ' + n + '. Use Field actions to return to town.', 'gold')
+  return true
+}
 function makeFloor(g) {
-  const boss = g.floor === floors.length
+  const boss = g.floor === campaignDepth(g)
   Object.assign(g, {
-    ...generate(g.seed, g.floor, boss, monsters),
+    ...(g.road ? dungeonFloor(g, monsters) : generate(g.seed, g.floor, boss, monsters)),
     x: 0,
     z: 0,
     dir: 0,
@@ -129,9 +177,21 @@ function makeFloor(g) {
     light: 0,
   })
   g.deepest = Math.max(g.deepest, g.floor)
+  if (g.road) registerFloor(g)
   leaveBones(g)
   g.rust = 0
   reveal(g)
+  if (g.road) {
+    log(g, region(g).dungeon + ' · Floor ' + g.floor + ' of ' + region(g).depth + '.', 'violet')
+    log(
+      g,
+      boss
+        ? 'Take the ' + region(g).relic + ' in the vault. Fighting is optional.'
+        : 'Find the golden key.',
+      'gold',
+    )
+    return
+  }
   log(g, 'You enter ' + floors[g.floor - 1] + '.', 'violet')
   log(g, boss ? 'Slay the Last Iris.' : 'Find the golden key.', 'gold')
 }
@@ -159,7 +219,7 @@ export function log(g, text, tone = 'plain') {
   if (g.messages.length > 40) g.messages.shift()
 }
 export function nameOf(u) {
-  return u.boss ? 'The Last Iris' : (u.elite ? u.elite + ' ' : '') + monsters[u.type].name
+  return u.boss ? u.title || 'The Last Iris' : (u.elite ? u.elite + ' ' : '') + monsters[u.type].name
 }
 export const reach = (g) => (weaponType(worn(g, 'weapon')) === 'Spear' ? 3.01 : 2.01)
 export const targets = (g, range, aimed = false) => {
@@ -200,6 +260,7 @@ function attack(g, u, bolt, fx) {
   if (crit || bonus)
     log(g, (crit ? 'Critical hit! ' : '') + (bonus ? 'Shatter +' + bonus + '!' : ''), 'ice')
   hurt(g, u, crit ? damage * 2 : damage, fx, crit)
+  if (g.road && !bolt && u.hp <= 0 && g.hero.role === 'Reaver') g.hp = Math.min(s.maxHp, g.hp + 2)
 }
 
 function hurt(g, u, damage, fx, crit = false) {
@@ -216,7 +277,7 @@ function hurt(g, u, damage, fx, crit = false) {
   const s = stats(g)
   const xp = monsters[u.type].xp + (u.elite ? 4 : 0)
   g.xp += xp
-  g.gold += xp + s.bonus
+  g.gold += (g.road ? Math.ceil(xp / 2) : xp) + s.bonus
   if (u.snatch) {
     if (u.snatch === 'ration') g.rations++
     else if (u.snatch === 'potion') g.potions++
@@ -232,12 +293,24 @@ function hurt(g, u, damage, fx, crit = false) {
   g.kills++
   log(g, nameOf(u) + ' slain! +' + xp + ' XP', 'gold')
   fx.push({ kind: 'kill', uid: u.uid, x: u.x, z: u.z })
-  if (u.boss) startEscape(g, fx, log)
-  else {
+  if (g.road) {
+    progress(g, 'kills')
+    if (u.elite) progress(g, 'elites')
+    if (u.boss) {
+      townState(g).guardianSlain = true
+      if (!g.returning && !townState(g).secured)
+        log(g, 'Guardian slain. Take the relic from the vault.', 'gold')
+    }
+    if (carriers.includes(u.type)) dropRation(g, u, fx)
+  }
+  if (u.boss) {
+    if (!g.road) startEscape(g, fx, log)
+  } else {
     const dice = lootDice(g, u.uid, 0, 17)
-    if (u.elite) findGear(g, dice, { minTier: g.floor >= 4 ? 3 : 2 }, fx)
-    else if (u.uid === 0) findGear(g, dice, { slot: 'armor', minTier: 1 }, fx)
-    else if (dice() < 0.23) {
+    if (u.elite && (!g.road || dice() < 0.45)) findGear(g, dice, { minTier: rank(g) >= 4 ? 3 : 2 }, fx)
+    else if (u.uid === 0 && (!g.road || (g.road.site === 0 && g.floor === 1)))
+      findGear(g, dice, { slot: 'armor', minTier: 1 }, fx)
+    else if ((!g.road || !carriers.includes(u.type)) && dice() < (g.road ? 0.04 : 0.23)) {
       const gear = award(g, dice)
       if (
         distance(g.gate, u) &&
@@ -254,10 +327,30 @@ function hurt(g, u, damage, fx, crit = false) {
   }
 }
 
+function dropRation(g, u, fx) {
+  const p = [u, ...dirs.map(([dx, dz]) => ({ x: u.x + dx, z: u.z + dz }))].find(
+    (p) =>
+      g.tiles[id(p.x, p.z)] && distance(g.gate, p) && ![...g.loot, ...g.traps].some((o) => !distance(o, p)),
+  )
+  if (p) {
+    const item = { type: 'ration', x: p.x, z: p.z }
+    g.loot.push(item)
+    fx.push({ kind: 'drop', item })
+    log(g, nameOf(u) + ' dropped a ration.', 'heal')
+  } else {
+    g.rations++
+    log(g, 'Recovered a ration.', 'heal')
+  }
+}
 function takeFind(g, item, fx) {
   g.loot.splice(g.loot.indexOf(item), 1)
   fx.push({ kind: 'loot' })
-  if (item.ward) {
+  if (item.type === 'relic') {
+    startEscape(g, fx, log)
+  } else if (item.type === 'errand') {
+    townState(g).found = true
+    log(g, item.name + ' found. Bring it to ' + region(g).folk[2] + '.', 'gold')
+  } else if (item.ward) {
     log(g, 'The Slumber ward crumbles to dust.', 'violet')
   } else if (item.type === 'gear') {
     g.gear.push({ ...item.gear, fresh: true })
@@ -270,6 +363,7 @@ function takeFind(g, item, fx) {
     g.lenses++
     g.oil++
     g.gold += 12
+    if (item.type === 'cache') progress(g, 'caches')
     const owner = g.grave?.hero?.name || 'A fallen adventurer'
     log(
       g,
@@ -458,16 +552,23 @@ function collect(g, fx, taking = false) {
   } else if (item.type === 'sword') {
     if (g.rust) log(g, 'The forge restores your armor.', 'heal')
     g.rust = 0
-    g.power++
-    log(g, 'Forge steel! +1 melee damage.', 'gold')
-    findGear(g, dice, { slot: 'weapon', minTier: 1 }, fx)
+    if (!g.road || !townState(g).forge) {
+      g.power++
+      if (g.road) townState(g).forge = true
+      log(g, 'Forge steel! +1 melee damage.', 'gold')
+    } else supply('bomb')
+    if (!g.road || dice() < 0.18) findGear(g, dice, { slot: 'weapon', minTier: 1 }, fx)
   } else if (item.type === 'scroll') {
-    g.magic++
-    g.maxMp += 2
+    if (!g.road || !townState(g).archive) {
+      g.magic++
+      g.maxMp += 2
+      if (g.road) townState(g).archive = true
+      log(g, 'Archive! +1 magic and +2 max mana.', 'ice')
+    }
     g.mp = stats(g).maxMp
     g.lenses++
-    log(g, 'Archive! +1 magic, +2 max mana, +1 lens.', 'ice')
-    findGear(g, dice, { slot: 'amulet' }, fx)
+    log(g, 'Mana restored. +1 lens.', 'ice')
+    if (!g.road || dice() < 0.14) findGear(g, dice, { slot: 'amulet' }, fx)
   } else if (item.type === 'spring') {
     g.hp = Math.min(stats(g).maxHp, g.hp + 12)
     g.mp = stats(g).maxMp
@@ -480,14 +581,17 @@ function collect(g, fx, taking = false) {
   } else if (item.type === 'coin') {
     g.gold += 15
     log(g, 'Found a purse of 15 gold.', 'gold')
-    if (roomAt(g)?.kind === 'roost') findGear(g, dice, { slot: 'boots' }, fx)
+    if (roomAt(g)?.kind === 'roost' && (!g.road || dice() < 0.16)) findGear(g, dice, { slot: 'boots' }, fx)
   } else {
-    g.potions++
-    g.gold += 20
+    const potion = !g.road || dice() < 0.35
+    if (potion) g.potions++
+    const coins = g.road ? 12 : 20
+    g.gold += coins
     g.mp = stats(g).maxMp
-    log(g, '+20 gold, +1 potion, mana filled!', 'gold')
+    log(g, '+' + coins + ' gold, ' + (potion ? '+1 potion, ' : '') + 'mana filled!', 'gold')
     const entry = roomAt(g)?.kind === 'entry'
-    findGear(g, dice, { slot: entry ? 'helm' : undefined, minTier: entry ? 1 : 2 }, fx)
+    if (!g.road || dice() < (entry ? 0.12 : 0.25))
+      findGear(g, dice, { slot: entry ? 'helm' : undefined, minTier: entry ? 1 : 2 }, fx)
     supply(['ether', 'bomb', 'aegis'][Math.floor(dice() * 3)])
   }
 }
@@ -559,7 +663,7 @@ function enemyTurn(g, fx, noise) {
     }
   // A distant sleeper starts hunting if the expedition lingers. Use the same
   // corridor distances as pursuit, so walls and switchbacks matter to sound.
-  if (g.floorTurns % (45 - 3 * g.floor) === 0) {
+  if (g.floorTurns % (45 - 3 * rank(g)) === 0) {
     const range = (u) => steps[id(u.x, u.z)]
     const hunter = g.units
       .filter((u) => !u.awake && !u.boss && range(u) > 6)
@@ -588,9 +692,12 @@ function enemyTurn(g, fx, noise) {
       hurt(g, u, 3, fx)
       if (u.hp <= 0) continue
     } else if (type === 'troll' && !u.frozen) u.hp = Math.min(u.max, u.hp + 2)
+    if (u.thaw) u.thaw--
+    if (g.road && u.frozen && u.boss) u.frozen = Math.min(u.frozen, 1)
     if (u.frozen > 0) {
       delete u.mark
       u.frozen--
+      if (g.road && !u.frozen) u.thaw = 2
       continue
     }
     if (u.slow && u.slow-- % 2 === 0) continue
@@ -643,7 +750,7 @@ function enemyTurn(g, fx, noise) {
     if (blast || (!fleeing && (dist <= 1 || ranged))) {
       const dmg =
         monsters[u.type].power +
-        Math.floor((g.floor - 1) / 2) +
+        enemyPower(g) +
         (u.boss ? 2 : 0) +
         (blast ? 5 : 0) +
         (u.fury || 0) +
@@ -728,15 +835,15 @@ function enemyTurn(g, fx, noise) {
 }
 export function choose(g, i) {
   if (g.status !== 'level' || !gifts[i]) return
-  if (i === 0) g.power += 2
+  if (i === 0) g.power += g.road ? 1 : 2
   if (i === 1) {
-    g.magic += 3
-    g.maxMp += 3
+    g.magic += g.road ? 1 : 3
+    g.maxMp += g.road ? 1 : 3
     g.mp = stats(g).maxMp
   }
   if (i === 2) {
-    g.maxHp += 8
-    g.hp = Math.min(stats(g).maxHp, g.hp + 16)
+    g.maxHp += g.road ? 5 : 8
+    g.hp = Math.min(stats(g).maxHp, g.hp + (g.road ? 10 : 16))
   }
   g.relics[i]++
   g.status = 'play'
@@ -744,11 +851,16 @@ export function choose(g, i) {
 }
 export function act(g, action, uid) {
   const fx = []
-  if (g.status !== 'play') return fx
+  if (g.status !== 'play' || g.inTown) return fx
   const s = stats(g)
   const fail = (text) => {
     log(g, text)
     return [{ kind: 'miss' }]
+  }
+  if (action === 'lift' && g.road) {
+    if (!callLift(g)) return fail(retreatBlock(g))
+    log(g, 'You return to ' + region(g).town + '.', 'gold')
+    return [{ kind: 'town' }]
   }
   if (action === 'left' || action === 'right') {
     g.dir = (g.dir + (action === 'left' ? 3 : 1)) % 4
@@ -773,6 +885,7 @@ export function act(g, action, uid) {
       const room = roomAt(g)
       if (room?.kind && room.kind !== 'entry' && !g.visited[id(room.x, room.z)]) {
         g.visited[id(room.x, room.z)] = true
+        if (room.kind === 'crypt') progress(g, 'chapels')
         log(g, chambers[room.kind].name + ' discovered.', 'violet')
         if (room.den) log(g, 'Sleeping den. Take loot at your peril.', 'gold')
         if (room.dark && !g.lit && !g.light) log(g, 'Dark chamber. Use oil in Field actions.', 'violet')
@@ -859,10 +972,17 @@ export function act(g, action, uid) {
     g.mp -= 5
     fx.push({ kind: 'frost' })
     for (const u of list) {
-      u.frozen = 3 + s.freeze
-      hurt(g, u, Math.max(1, s.magic - 5 - (u.elite === 'Hexproof' ? 3 : 0)), fx)
+      if (!g.road || (!u.thaw && !u.frozen)) u.frozen = (g.road ? 2 : 3) + s.freeze
+      const cold = g.road ? Math.max(2, Math.floor(s.magic * 0.56)) : s.magic - 5
+      hurt(g, u, Math.max(1, cold - (u.elite === 'Hexproof' ? 3 : 0)), fx)
     }
-    log(g, 'Frost Nova freezes nearby foes!', 'ice')
+    log(
+      g,
+      g.road && list.some((u) => u.thaw)
+        ? 'Recently thawed foes resist freezing.'
+        : 'Frost Nova freezes nearby foes!',
+      'ice',
+    )
   } else if (Object.hasOwn(supplies, action)) {
     if (!g.supplies[action]) return fail('None left.')
     if (action === 'ether') {
@@ -917,11 +1037,20 @@ export function act(g, action, uid) {
     reveal(g)
     return fx
   }
-  if ((!distance(g, g.gate) || g.fall) && !g.boss && !g.returning) {
+  if (
+    ((!distance(g, g.gate) && (!g.road || offset !== -1)) || g.fall) &&
+    g.floor < campaignDepth(g) &&
+    !g.returning
+  ) {
     if (g.key || g.fall) {
-      remember(g)
+      if (g.road) storeFloor(g)
+      else remember(g)
       const falling = g.fall
       delete g.fall
+      if (g.road && restoreFloor(g, g.floor + 1)) {
+        reveal(g)
+        return [{ kind: 'descend' }]
+      }
       g.floor++
       if (!falling) g.hp = Math.min(s.maxHp, g.hp + 10)
       g.mp = s.maxMp
@@ -952,7 +1081,7 @@ export function act(g, action, uid) {
   reveal(g)
   if (g.status === 'play' && g.xp >= g.next) {
     g.xp -= g.next
-    g.next += 5
+    g.next += g.road ? 12 : 5
     g.level++
     g.status = 'level'
     fx.push({ kind: 'level' })
