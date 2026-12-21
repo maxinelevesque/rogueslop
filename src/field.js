@@ -1,3 +1,4 @@
+import { region, carriers, retreatBlock } from './roads.js'
 import { icon } from './item-art.js'
 import { findIcon, wands, labels, effects } from './catalog.js'
 import { monsters, targets, nameOf } from './game.js'
@@ -6,6 +7,8 @@ import { dangerNear } from './expedition.js'
 import { describe } from './equipment.js'
 
 export function groundArt(item) {
+  if (item.type === 'relic' || item.type === 'errand')
+    return icon(item.type === 'relic' ? 'amulet' : 'folio', { color: '#ffef90', shade: '#bf4177' })
   if (item.label) {
     const [, color, shade] = labels[item.label]
     return icon(findIcon(item.label), { color, shade })
@@ -84,6 +87,7 @@ export function fieldPanel(g) {
       ${btn('wait', 'Rest')}
     </div>
     <small>${foe ? 'Aimed at ' + (g.visions ? '???' : nameOf(foe)) + ' · ' + foe.hp + ' HP' : 'Face an enemy to shoot or zap.'} Each action takes a turn.</small>
+    ${g.road ? `<div class="fieldGrid">${btn('lift', 'Return to town', !!retreatBlock(g))}${btn('journal', 'Quests')}</div><small>${retreatBlock(g) || 'Return to ' + region(g).town + '. The lift remembers this tile.'}</small>` : ''}
     ${rods}
     <div class="fieldGrid">${btn('supplies', 'Supplies')}${btn('bestiary', 'Bestiary')}</div>
     ${btn('pickup-mode', 'Pickup · ' + (g.manual ? 'Always ask' : 'Auto for basics'))}
@@ -102,7 +106,7 @@ export function guide(g, view) {
     list
       .map((type) => {
         const m = monsters[type]
-        return `<article class="guide"><img alt="" src="${view.creatureImage(type)}"><div><b>${m.name}</b><small>Base HP ${m.hp} · Power ${m.power} · ${m.xp} XP</small>${m.trait || 'Close in for a strike or pick it off from range.'}</div></article>`
+        return `<article class="guide"><img alt="" src="${view.creatureImage(type)}"><div><b>${m.name}</b><small>Base HP ${m.hp} · Power ${m.power} · ${m.xp} XP${carriers.includes(type) ? ' · Drops a ration' : ''}</small>${m.trait || 'Close in for a strike or pick it off from range.'}</div></article>`
       })
       .join('')
   )

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium } from 'playwright-core'
-import { newGame } from '../src/game.js'
+import { act, newCampaign, newGame, townAction } from '../src/game.js'
 import { gameServer } from '../hosting/serve.mjs'
 
 const root = new URL('../dist/', import.meta.url)
@@ -72,6 +72,7 @@ async function checkSurvival(page, mobile, press, ready, save) {
     { label },
   )
   run.food = 36
+  run.digest = 10
   run.units = []
   run.encounters.dragon = true
   run.x = mouth.x - 1
@@ -188,6 +189,45 @@ async function checkSurvival(page, mobile, press, ready, save) {
   console.log('Hunger, optional pickup, identification, drop, recovery and use passed.')
 }
 
+// Start at the last vault, then exercise the final homecoming using the real HUD.
+async function checkFinale(page, press, ready, save) {
+  const run = newCampaign(308)
+  for (let i = 0; i < 4; i++) run.road.towns[i].secured = true
+  townAction(run, 'travel', 4)
+  townAction(run, 'enter', 1)
+  const portal = () => Object.assign(run, { units: [], key: true, x: 0, z: -3, dir: 0 })
+  for (let n = 1; n < 26; n++) {
+    portal()
+    act(run, 'forward')
+  }
+  const relic = run.loot.find((o) => o.type === 'relic')
+  Object.assign(run, { x: relic.x, z: relic.z, units: [] })
+  async function load() {
+    await page.evaluate((g) => localStorage.setItem('undercrypt-1-slots', JSON.stringify([g])), run)
+    await page.reload()
+    await ready()
+    await press('#menu [data-action="load-0"]')
+  }
+  await load()
+  assert.match(await page.locator('#take').innerText(), /Amulet of Daybreak/i)
+  await press('#take')
+  assert.ok((await save()).returning)
+  act(run, 'take')
+  for (let n = 26; n > 1; n--) {
+    portal()
+    act(run, 'forward')
+  }
+  portal()
+  await load()
+  await press('#touch [data-action="forward"]')
+  await press('#modal [data-action="retirement"]')
+  await press('#modal [data-action="retire"]')
+  assert.equal((await save()).status, 'won')
+  await press('#modal [data-action="honors"]')
+  assert.match(await page.locator('#modal').innerText(), /Retired/)
+  console.log('Floor 26, Amulet, homecoming and Hall of Heroes passed.')
+}
+
 async function play(url, mobile) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1120, height: 720 },
@@ -214,6 +254,50 @@ async function play(url, mobile) {
     await page.locator('#heroName').fill('Ember')
     await press('[data-action="role-1"]')
     await press('#begin')
+    await page.locator('body.walking #world').waitFor()
+    if (mobile) {
+      await press('#town [data-action="approach-0"]')
+      await page.locator('#modal [data-action="buy-rations"]').waitFor()
+      assert.equal((await save()).road.towns[0].street.z, 1)
+      await press('#modal .exit')
+      await press('#touch [data-action="right"]')
+    } else {
+      await page.keyboard.press('w')
+      await page.keyboard.press('w')
+      await page.keyboard.press('q')
+      await page.keyboard.press('Space')
+      await page.locator('#modal [data-action="buy-rations"]').waitFor()
+      await press('#modal .exit')
+      await page.keyboard.press('e')
+    }
+    const walked = await save()
+    assert.equal(walked.food, 120)
+    assert.equal(walked.turn, 0)
+    assert.deepEqual(walked.road.towns[0].street, { x: 0, z: 1, dir: 0 })
+    await press('#town [data-action="town"]')
+    await page.locator('#town .village').waitFor()
+    await press('#town [data-action="talk-2"]')
+    await press('[data-action="contract-0"]')
+    assert.equal((await save()).road.towns[0].contracts[0], 'active')
+    await press('#modal .exit')
+    await press('#town [data-action="talk-0"]')
+    await press('[data-action="buy-rations"]')
+    assert.equal((await save()).rations, 3)
+    assert.equal((await save()).gold, 22)
+    await press('#modal .exit')
+    await press('#town [data-action="roads"]')
+    await press('[data-action="inspect-4"]')
+    assert.ok(await page.locator('[data-action="travel-4"]').isDisabled())
+    await press('#town [data-action="walk"]')
+    await press('#town [data-action="town"]')
+    await press('#town [data-action="enter-1"]')
+    await press('#field')
+    await press('[data-action="lift"]')
+    assert.equal((await save()).inTown, true)
+    assert.deepEqual((await save()).road.towns[0].street, walked.road.towns[0].street)
+    await press('#town [data-action="interact"]')
+    await page.locator('body.play #world').waitFor()
+    assert.equal((await save()).turn, 0)
     await page.locator('body.play #world').waitFor()
     await page.waitForFunction(() => {
       const gl = document.querySelector('#world').getContext('webgl2')
@@ -324,6 +408,7 @@ async function play(url, mobile) {
       await page.locator('#modal').waitFor({ state: 'hidden' })
     }
     await checkSurvival(page, mobile, press, ready, save)
+    if (mobile) await checkFinale(page, press, ready, save)
     assert.deepEqual(errors, [])
     console.log(
       mobile

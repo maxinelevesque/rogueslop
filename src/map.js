@@ -45,7 +45,10 @@ export function drawMap(canvas, g, full = false) {
   }
   for (const p of g.loot) {
     if (!g.seen[id(p.x, p.z)]) continue
-    if (p.type === 'key') {
+    if (p.type === 'relic' || p.type === 'errand') {
+      rect(p.x, p.z, scale * 0.85, p.type === 'relic' ? '#fff2a6' : '#74f0ff')
+      rect(p.x, p.z, scale * 0.42, p.type === 'relic' ? '#df1285' : '#242143')
+    } else if (p.type === 'key') {
       // A distinct key silhouette separates the objective from treasure.
       ctx.save()
       ctx.translate(x + p.x * scale, y + p.z * scale)

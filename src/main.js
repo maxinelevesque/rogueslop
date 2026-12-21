@@ -1,3 +1,7 @@
+import { place, region, roads, townState, contract } from './roads.js'
+import { purchase, liftLabel } from './campaign.js'
+import { village, street, walk, route, nearby } from './village.js'
+import { town, townPanel, drawPeople, promptStreet } from './town.js'
 import { inventory } from './inventory.js'
 import { stats, points, newGearCount } from './equipment.js'
 import { roomAt, chambers } from './generate.js'
@@ -5,7 +9,19 @@ import { findName, hunger, underfoot, identify, pouchCount, pouchSize, isDark } 
 import { groundArt, fieldPanel, guide } from './field.js'
 import { dangerNear, score } from './expedition.js'
 import { inBlast } from './bestiary.js'
-import { act, reach, log, choose, newGame, floors, gifts, dirs, distance } from './game.js'
+import {
+  act,
+  reach,
+  log,
+  choose,
+  newCampaign,
+  continueCampaign,
+  townAction,
+  floors,
+  giftsFor,
+  dirs,
+  distance,
+} from './game.js'
 import { drawMap } from './map.js'
 import { createView } from './view.js'
 import { audio } from './audio.js'
@@ -15,6 +31,16 @@ import { storage, saveBook, playable, classes, adventurer, dyes } from './saves.
 const $ = (s) => document.querySelector(s)
 const book = saveBook()
 const g = {}
+let roadMode = 'walk',
+  roadSelection = 0,
+  plan,
+  walkingTimer
+const walking = () => screen === 'town' && roadMode === 'walk'
+function drawTown() {
+  document.body.classList.toggle('walking', walking())
+  $('#hud').hidden = !walking()
+  town($('#town'), g, roadMode, roadSelection, plan)
+}
 let screen = 'home',
   slot = -1,
   draft,
@@ -225,8 +251,10 @@ function hud() {
   $('#wealth').dataset.action = g.gold < 30 ? 'bag' : 'goldstorm'
   $('#wealth').setAttribute('aria-label', g.gold < 30 ? 'Gold and keys' : 'Cast Goldstorm for 30 gold')
   $('#keys').textContent = g.returning ? '♥' : Number(g.key)
-  $('#floor').textContent = (g.returning ? 'ESCAPE · F' : 'FLOOR ') + String(g.floor).padStart(2, '0')
-  $('#title').textContent = floors[g.floor - 1]
+  $('#floor').textContent =
+    (g.returning ? 'ESCAPE · F' : 'FLOOR ') +
+    (g.road ? g.floor + '/' + region(g).depth : String(g.floor).padStart(2, '0'))
+  $('#title').textContent = g.road ? region(g).dungeon : floors[g.floor - 1]
   $('#sound').innerHTML = svg(options.sound ? icons.sound : icons.muted)
   $('#sound').setAttribute('aria-label', options.sound ? 'Mute sound' : 'Enable sound')
   $('#sound').setAttribute('aria-pressed', String(options.sound))
@@ -241,14 +269,18 @@ function hud() {
 const row = (left, right) => '<div class="row"><span>' + left + '</span><span>' + right + '</span></div>'
 const tab = (id, label) => button(id, label, 'tab')
 const objective = () =>
-  g.returning
-    ? 'Carry the Heart to the entry portal. Escape from floor one.'
-    : g.boss
-      ? 'Defeat the Last Iris in the north vault.'
-      : g.key
-        ? 'Step onto the portal in the entry hall.'
-        : 'Take a side passage to the north vault. Bring the golden key back to the portal.'
-function show(which) {
+  screen === 'home'
+    ? 'Begin in Briarwick and recover the Iris Pendant on floor 5.'
+    : g.road
+      ? liftLabel(g)
+      : g.returning
+        ? 'Carry the Heart to the entry portal. Escape from floor one.'
+        : g.boss
+          ? 'Defeat the Last Iris in the north vault.'
+          : g.key
+            ? 'Step onto the portal in the entry hall.'
+            : 'Take a side passage to the north vault. Bring the golden key back to the portal.'
+function show(which, notice) {
   panel = which
   bag = null
   modal.classList.toggle('inventory', which === 'bag')
@@ -265,7 +297,13 @@ function show(which) {
   }
   let title, content
   const head = screen === 'home' || g.status === 'play'
-  if (which === 'slots') {
+  if (
+    which.startsWith('talk-') ||
+    ['journal', 'lift-list', 'homecoming', 'retirement'].includes(which) ||
+    (which === 'won' && g.road)
+  ) {
+    ;[title, content] = townPanel(g, which, notice)
+  } else if (which === 'slots') {
     title = selectingNew ? 'Choose a slot' : 'Saved games'
     content =
       '<div class="sub">ON THIS DEVICE</div>' +
@@ -292,8 +330,8 @@ function show(which) {
               hero.role +
               '<small>' +
               status +
-              ' · Floor ' +
-              run.floor +
+              ' · ' +
+              place(run) +
               ' · ' +
               run.turn +
               (run.turn === 1 ? ' turn' : ' turns') +
@@ -317,7 +355,11 @@ function show(which) {
             '<article class="score">' +
             row(escapeHTML(r.hero.name) + ' · ' + escapeHTML(r.hero.role), r.score + ' pts') +
             '<small>' +
-            (r.status === 'won' ? 'Escaped' : 'Fell on F' + r.floor) +
+            (r.status === 'won'
+              ? r.relics
+                ? 'Retired · ' + r.quests + ' quests'
+                : 'Escaped'
+              : 'Fell on F' + r.floor + (r.site !== undefined ? ' · ' + roads[r.site].town : '')) +
             ' · Lv ' +
             r.level +
             ' · ' +
@@ -338,7 +380,7 @@ function show(which) {
     const prev = book.slots[slot]
     title = 'Replace slot ' + (slot + 1) + '?'
     content =
-      '<p>Entering the crypt with a new hero will replace ' +
+      '<p>Beginning a journey with a new hero will replace ' +
       escapeHTML(prev.hero.name) +
       '’s saved run on floor ' +
       prev.floor +
@@ -348,33 +390,34 @@ function show(which) {
   } else if (which === 'help') {
     title = 'How to Play'
     content =
-      '<p>Defeat the Last Iris on floor five, then carry its Heart back up through the entry portals. The dead start over. Your run saves after every action.</p><p class="gold">' +
+      '<p>Recover five relics across the Five Roads. Each town has a market, inn, two quests and its own dungeon. Bring the relic home to unlock the next road.</p><p>Use the magnifier to return to town when safe. The lift remembers your position on each floor. Taking a relic seals it until you carry the relic back through the portals. Guardians can be evaded. Death ends your run.</p><p>Wander the streets for free. Tap a sign to walk there, step into a resident to talk or press Space to interact. Town guide lists every destination. The north gate leads underground, the south gate to the overworld.</p><p class="gold">' +
       objective() +
       '</p>' +
       row('Field actions / search', 'X / C') +
+      row('Return to town / journal', 'T / J') +
       row('Shoot an arrow / light oil', 'B / O') +
       row('Move / strafe', 'W A S D') +
       row('Switch camera', 'V') +
       row('Turn 90° for free', 'Q / E or ← / →') +
-      row('Strike within ' + Math.floor(reach(g)) + ' tiles', 'Space or 1') +
+      row('Strike within ' + Math.floor(g.gear ? reach(g) : 2) + ' tiles', 'Space or 1') +
       row('Void Bolt / Frost Nova', '2 / 3') +
       row('Goldstorm • 30 gold', 'G') +
       row('Drink potion', '4 or H') +
       row('Take a find / eat', ', / F') +
       row('Wait • recover 3 MP', '. or R') +
       row('Inventory / map / log', 'I / M / L') +
-      '<p>On touchscreens, move and turn on the left. Attack or drink a potion on the right. Tap your portrait for inventory, Goldstorm and resting.</p><p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Tap the magnifier for Field actions. Search when you notice a draft or uneven stone. Switch Pickup to Always ask to walk past ordinary loot. Step onto a find to inspect it or choose Take. Walk away to leave it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova stops foes for at least three turns.</p>' +
+      '<p>On touchscreens, move and turn on the left. Attack or drink a potion on the right. Tap your portrait for inventory, Goldstorm and resting.</p><p>Step into an enemy to strike. Click a foe to hit it or cast a bolt at range. Tap the magnifier for Field actions. Search when you notice a draft or uneven stone. Switch Pickup to Always ask to walk past ordinary loot. Step onto a find to inspect it or choose Take. Walk away to leave it. Tap the ground to advance, or swipe sideways to turn.</p><p class="violet">Moving and fighting cost a turn. Ordinary actions recover 1 MP. Frost Nova freezes ordinary foes for two turns. Guardians thaw after one. Recently thawed enemies resist another freeze for two turns.</p>' +
       '<p>Tap your portrait or press I. Equip matching gear for set bonuses, spend gold to forge it, or sell unlocked spares. Gear changes are free. Supplies take a turn. Each level grants a relic and a talent point.</p>' +
-      '<p class="gold">Every turn costs food. Each ring adds 25% and each bound item adds 50%. Eat a ration at 50 food or less. At 15 food you lose 2 melee. At zero, you lose 1 HP per turn.</p>' +
-      '<p>Look for food at the north vault, bat roost and moonwell. Taking optional loot wakes foes within six steps. Linger too long and distant foes start hunting.</p>' +
+      '<p class="gold">Every turn costs food. In a campaign each ring adds 15% and each bound item adds 50%. Eat a ration at 50 food or less. At 15 food you lose 2 melee. At zero, you lose 1 HP per turn.</p>' +
+      '<p>Keys include food. Bats, emus, orcs and griffins drop rations. Buy more in town. Taking optional loot wakes foes within six steps. Linger too long and distant foes start hunting.</p>' +
       '<p>In Supplies, use a lens to identify a find or try it blind. Labels change each run. Archives replenish lenses. A sealed item can bind when worn. Remove curses at a moonwell, with a Release scroll or for 30 gold.</p>' +
       '<p>Use the magnifier to identify a find before picking it up. Throw vials or zap a wand at the closest foe ahead. Each wand has its own charges. A thrown spare weapon can be recovered near the impact.</p>' +
       '<p>Search around suspicious chests for mimics. Dark rooms limit sight until you light oil. Sleeping enemies may ignore you until disturbed. See the Bestiary under Field actions for the ones you have met.</p>' +
-      '<p>Elite treasure guards drop rare gear. Ironclad resists melee, Hexproof resists spells and Hollow drains mana on hit.</p>' +
+      '<p>Elite treasure guards can drop rare gear. Ironclad resists melee, Hexproof resists spells and Hollow drains mana on hit.</p>' +
       '<p>Orange diamonds mark traps. Blood runes are visible without searching. They shatter on contact, costing you 4 HP or an enemy 12 HP. Lure pursuing monsters across them.</p>' +
       tab('close', 'Back')
   } else if (which === 'map') {
-    title = floors[g.floor - 1]
+    title = g.road ? region(g).dungeon : floors[g.floor - 1]
     const room = roomAt(g)
     const here = room ? chambers[room.kind]?.name || 'Chamber' : 'Passage'
     content =
@@ -412,7 +455,7 @@ function show(which) {
         .join('') +
       '<div class="settingsActions">' +
       tab('help', 'How to play') +
-      (screen === 'play'
+      (['play', 'town'].includes(screen)
         ? tab('log', 'Adventure log') + tab('leave', 'Save &amp; return to title') + tab('close', 'Resume')
         : tab('close', 'Back')) +
       '</div>'
@@ -429,7 +472,7 @@ function show(which) {
     content =
       '<p class="gold">Choose a relic for this run.</p>' +
       (points(g) ? '<p>Spend your talent points in Inventory → Talents.</p>' : '') +
-      gifts
+      giftsFor(g)
         .map(([img, name, desc], i) =>
           button('pick-' + i, picture(img) + '<span><b>' + name + '</b>' + desc + '</span>', 'gift'),
         )
@@ -452,6 +495,10 @@ function show(which) {
       tab('home', 'Title screen')
   }
   modal.innerHTML = (head ? button('close', '×', 'exit') : '') + '<h2>' + title + '</h2>' + content
+  if (g.road) {
+    modal.style.setProperty('--local', region(g).color)
+    drawPeople(modal, g.road.site)
+  }
   if (!modal.open) modal.showModal()
   if (which === 'map') drawMap($('#atlas'), g, true)
   if (which === 'log') $('#history').scrollTop = $('#history').scrollHeight
@@ -459,7 +506,8 @@ function show(which) {
 }
 function save() {
   $('#unsaved').hidden = book.save(slot, g)
-  hud()
+  if (screen === 'town') drawTown()
+  else hud()
   if (g.status !== 'play') show(g.status)
 }
 function flash(color) {
@@ -517,7 +565,7 @@ function menu() {
           'load-' + last,
           'Continue',
           picture(roleOf(hero).icon),
-          '<small>' + escapeHTML(hero.name) + ' · Floor ' + book.slots[last].floor + '</small>',
+          '<small>' + escapeHTML(hero.name) + ' · ' + place(book.slots[last]) + '</small>',
         )
       : '') +
     entry('new', 'New game', picture('sword')) +
@@ -526,8 +574,18 @@ function menu() {
 }
 function changeScreen(next) {
   show('')
+  clearTimeout(walkingTimer)
+  document.body.classList.remove('walking')
   screen = next
-  for (const mode of ['home', 'create', 'play']) document.body.classList.toggle(mode, mode === next)
+  for (const mode of ['home', 'create', 'play', 'town']) document.body.classList.toggle(mode, mode === next)
+  $('#town').hidden = next !== 'town'
+  if (next === 'town') {
+    plan = village(g.road.site)
+    view.village(plan, street(g))
+    roadSelection = g.road.site
+    roadMode = 'walk'
+    $('#town').scrollTop = 0
+  }
   $('#cover').hidden = next !== 'home'
   $('#creator').hidden = next !== 'create'
   $('#hud').hidden = next !== 'play'
@@ -585,11 +643,16 @@ function create(i) {
 }
 function launch(run) {
   for (const k of Object.keys(g)) delete g[k]
-  Object.assign(g, run)
+  Object.assign(g, continueCampaign(run))
+  resume()
+}
+function resume() {
   selected = 'strike'
-  changeScreen('play')
-  view.floor()
-  notices(true)
+  changeScreen(g.inTown ? 'town' : 'play')
+  if (!g.inTown) {
+    view.floor()
+    notices(true)
+  }
   save()
 }
 $('#identity').addEventListener('submit', (e) => {
@@ -597,12 +660,45 @@ $('#identity').addEventListener('submit', (e) => {
   if (screen !== 'create') return
   sounds.play('descend')
   $('#heroName').blur()
-  launch(newGame(undefined, { ...draft, name: $('#heroName').value }, book.chronicle.grave))
+  launch(newCampaign(undefined, { ...draft, name: $('#heroName').value }, book.chronicle.grave))
 })
+function streetStep(action) {
+  const p = street(g),
+    result = walk(plan, p, action)
+  if (result?.moved) {
+    view.walk(p)
+    promptStreet($('#town'), g, plan)
+    $('#unsaved').hidden = book.save(slot, g)
+    sounds.play(action === 'left' || action === 'right' ? 'turn' : 'step')
+  }
+  if (result?.action) input(result.action)
+  return result
+}
+function approach(i) {
+  const path = route(plan, street(g), i)
+  if (!path) return
+  function advance() {
+    if (!walking() || panel || g.status !== 'play') return
+    if (!path.length) return input(plan.stops[i].action)
+    const action = path.shift()
+    streetStep(action)
+    walkingTimer = setTimeout(
+      advance,
+      options.motion ? (action === 'left' || action === 'right' ? 285 : 195) : 45,
+    )
+  }
+  advance()
+}
 function input(action, uid) {
   if (!view || !action) return
+  clearTimeout(walkingTimer)
   sounds.start()
   if (action.startsWith('inv:')) return bag?.handle(action)
+  if (action === 'honors') {
+    changeScreen('home')
+    selectingNew = false
+    return show('scores')
+  }
   if (action === 'leave' || action === 'home') {
     if (action === 'leave') save()
     changeScreen('home')
@@ -617,7 +713,55 @@ function input(action, uid) {
     } else create(free)
     return
   }
-  if (screen !== 'play') {
+  if (g.status === 'play' && action === 'journal') return show('journal')
+  if (screen === 'town' && g.status === 'play') {
+    const [cmd, param] = action.split('-'),
+      n = Number(param)
+    if (walking() && !panel) {
+      if (cmd === 'approach') return approach(n)
+      if (action === 'interact') {
+        const i = nearby(plan, street(g))
+        return i < 0 ? approach(3) : input(plan.stops[i].action)
+      }
+      if (streetStep(action)) return
+    }
+    if (action === 'gate') return townState(g).deep > 1 ? show('lift-list') : input('enter-1')
+    if (action === 'walk' || action === 'town' || action === 'roads' || cmd === 'inspect') {
+      show('')
+      if (cmd === 'inspect') roadSelection = n
+      else {
+        roadMode = action
+        roadSelection =
+          action === 'roads' && townState(g).secured && roads[g.road.site + 1]
+            ? g.road.site + 1
+            : g.road.site
+        $('#town').scrollTop = 0
+      }
+      sounds.play('click')
+      return drawTown()
+    }
+    if (['enter', 'travel', 'retire'].includes(cmd)) {
+      if (!townAction(g, cmd, n)) return
+      sounds.play(cmd === 'enter' ? 'descend' : 'level')
+      return resume()
+    }
+    if (cmd === 'talk' || action === 'lift-list' || action === 'retirement') {
+      sounds.play('click')
+      return show(action)
+    }
+    if (cmd === 'buy' || cmd === 'contract') {
+      const message = cmd === 'buy' ? purchase(g, param) : contract(g, n)
+      if (!message) return
+      const y = modal.scrollTop
+      log(g, message, 'gold')
+      save()
+      sounds.play('loot')
+      show(panel, message)
+      modal.scrollTop = y
+      return
+    }
+  }
+  if (screen !== 'play' && screen !== 'town') {
     if (!panel && action !== 'settings') sounds.play('click')
     const [cmd, num] = action.split('-')
     const i = Number(num)
@@ -647,7 +791,7 @@ function input(action, uid) {
       return preview()
     }
   }
-  if (screen === 'play' && g.status !== 'play') {
+  if (['play', 'town'].includes(screen) && g.status !== 'play') {
     if (action.startsWith('pick-')) {
       choose(g, +action.slice(-1))
       show('')
@@ -702,12 +846,22 @@ function input(action, uid) {
   if (panel && panel !== 'bag' && panel !== 'field') return
   if (panel) show('')
   const list = act(g, action, uid)
+  if (g.inTown) {
+    resume()
+    if (list.some((f) => f.kind === 'homecoming')) {
+      sounds.play('level')
+      show('homecoming')
+    } else sounds.play('descend')
+    return
+  }
   if (['strike', 'bolt', 'frost'].includes(action) && list[0]?.kind !== 'miss') selected = action
   animate(list)
   save()
 }
 const keys = {
   x: 'field',
+  j: 'journal',
+  t: 'lift',
   c: 'search',
   b: 'shoot',
   o: 'lantern',
@@ -743,6 +897,48 @@ let previous = 0
 window.addEventListener('keydown', (event) => {
   if (event.metaKey || event.altKey || event.ctrlKey || event.target.matches?.('select,input')) return
   const k = event.key.toLowerCase()
+  if (
+    walking() &&
+    !panel &&
+    g.status === 'play' &&
+    [
+      'w',
+      'a',
+      's',
+      'd',
+      'arrowup',
+      'arrowdown',
+      'arrowleft',
+      'arrowright',
+      'q',
+      'e',
+      ' ',
+      'enter',
+      'v',
+      '?',
+    ].includes(k)
+  ) {
+    if ((k === ' ' || k === 'enter') && event.target.matches('button:focus-visible')) return
+    event.preventDefault()
+    const now = performance.now()
+    if (event.repeat && ([' ', 'enter', 'v', '?'].includes(k) || now - previous < 205)) return
+    previous = now
+    input(k === ' ' || k === 'enter' ? 'interact' : keys[k])
+    return
+  }
+  if (screen === 'town' && !panel && !event.repeat && ['i', 'j', 'm', 'escape'].includes(k)) {
+    event.preventDefault()
+    input(
+      k === 'm'
+        ? roadMode === 'roads'
+          ? 'walk'
+          : 'roads'
+        : k === 'escape' && !walking()
+          ? 'walk'
+          : keys[k],
+    )
+    return
+  }
   if (screen !== 'play') {
     if (k === 'escape' && view) {
       event.preventDefault()
@@ -785,7 +981,7 @@ document.addEventListener('click', (e) => {
 const world = $('#world')
 let down
 world.addEventListener('pointerdown', (e) => {
-  if (screen !== 'play') return
+  if (screen !== 'play' && !walking()) return
   down = [e.clientX, e.clientY]
   world.setPointerCapture(e.pointerId)
 })
@@ -796,7 +992,7 @@ world.addEventListener('pointermove', (e) => {
   if (screen === 'play' && view && e.pointerType === 'mouse') view.hover(e.clientX, e.clientY)
 })
 world.addEventListener('pointerup', (e) => {
-  if (screen !== 'play' || !view || !down || panel) return
+  if ((screen !== 'play' && !walking()) || !view || !down || panel) return
   const dx = e.clientX - down[0],
     dy = e.clientY - down[1]
   down = null
@@ -805,6 +1001,7 @@ world.addEventListener('pointerup', (e) => {
     return
   }
   const target = view.pick(e.clientX, e.clientY)
+  if (walking()) return input(target >= 0 ? 'approach-' + target : 'forward')
   if (target?.unit) input(distance(g, target.unit) > reach(g) ? 'bolt' : 'strike', target.unit.uid)
   else if (target?.item) {
     const u = target.item

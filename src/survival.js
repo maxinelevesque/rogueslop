@@ -25,7 +25,8 @@ export const pouchCount = (g) => Object.values(g.journal).reduce((n, item) => n 
 export const bound = (item) => item?.seal === 'cursed'
 export const foodRate = (g) => {
   const curses = g.gear.filter((i) => bound(i) && wearing(g, i)).length
-  const rate = 100 + (g.worn.ring ? 25 : 0) + (g.worn.leftRing ? 25 : 0) + curses * 50
+  const ring = g.road ? 15 : 25
+  const rate = (g.road ? 90 : 100) + (g.worn.ring ? ring : 0) + (g.worn.leftRing ? ring : 0) + curses * 50
   return hasRing(g, 'sustain') ? Math.ceil(rate / 2) : rate
 }
 
@@ -106,12 +107,14 @@ export function provisionSurvival(g) {
 }
 
 export function findName(g, item) {
+  if (item.type === 'relic' || item.type === 'errand') return item.name
   if (item.ward) return 'Slumber ward'
   if (item.label) return labelName(g, item.label)
   return optional[item.type] || ordinary[item.type]
 }
 
 export function underfoot(g) {
+  if (g.inTown) return
   return g.loot.find((o) => o.x === g.x && o.z === g.z)
 }
 

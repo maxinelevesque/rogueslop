@@ -1,3 +1,5 @@
+import { buildStreets } from './streets.js'
+import { roads } from './roads.js'
 import { denizens } from './denizens.js'
 import { labels, obscured, visionRange } from './survival.js'
 import { findIcon } from './catalog.js'
@@ -60,6 +62,11 @@ async function textures() {
   for (const type of Object.keys(looks)) t[type] = paintCreature(type)
   for (const name of ['weapon', 'armor', 'boots', 'ring', 'helm', 'amulet', 'quiver'])
     t['item-' + name] = canvasMap(16, 16, (c) => paintIcon(c, name, '#ffc155', '#92264c'))
+  roads.forEach(
+    (site, i) =>
+      (t['relic' + i] = canvasMap(16, 16, (c) => paintIcon(c, 'amulet', site.color, site.shade))),
+  )
+  t.errand = canvasMap(16, 16, (c) => paintIcon(c, 'folio', '#9ff9ff', '#27668b'))
   t.band = t['item-ring']
   t.quiver = t['item-quiver']
   t.cache = t.coffer
@@ -159,6 +166,7 @@ export async function createView(canvas, g, settings) {
     mode = 'home'
     magic.clear()
     hall?.dispose()
+    particles.visible = false
     hall = null
     player?.dispose()
     player = null
@@ -349,6 +357,65 @@ export async function createView(canvas, g, settings) {
     }
     target.getContext('2d').putImageData(portrait.image, 0, 0)
   }
+  let plan, sightlines
+  function village(layout, p) {
+    stop()
+    plan = layout
+    document.querySelector('#game').prepend(canvas)
+    mode = 'town'
+    dress()
+    scene.add(shade)
+    hall = buildStreets(scene, plan, g.road.site, tex)
+    travel = movement(p)
+    sightlines = { tiles: { ...plan.tiles } }
+    for (const gate of plan.stops.slice(3)) sightlines.tiles[gate.x + ',' + gate.z] = true
+    const walls = { ...plan.tiles }
+    for (const o of plan.stops) delete walls[o.x + ',' + o.z]
+    chase = followCamera(walls, 1.05)
+    camera.rotation.order = 'YXZ'
+    knock = spell = swing = 0
+    resize()
+    startFrames()
+  }
+  const marker = vec()
+  function signs() {
+    const placed = []
+    const eye = { x: pivot.x / TILE, z: pivot.z / TILE }
+    const compact = innerHeight < 520
+    for (const el of document.querySelectorAll('#town .streetSign')) {
+      const i = Number(el.dataset.stop),
+        point = plan.stops[i]
+      marker.set(point.x * TILE, i < 3 ? 2.89 : 5.75, point.z * TILE)
+      const distance = marker.distanceTo(camera.position)
+      marker.project(camera)
+      const { x, y } = ndc(marker)
+      const outOfView =
+        marker.z > 1 ||
+        marker.z < -1 ||
+        x < 42 ||
+        x > innerWidth - 42 ||
+        y < 86 ||
+        y > innerHeight * 0.76 ||
+        distance > 32 ||
+        !clear(sightlines, eye, point) ||
+        (Math.abs(x - innerWidth / 2) > innerWidth * 0.19 && y > innerHeight - 174)
+      const crowded =
+        (y < 161 && Math.abs(x - innerWidth / 2) < 140) ||
+        placed.some(([a, b]) => Math.abs(a - x) < 92 && Math.abs(b - y) < 54)
+      const badge =
+        i === 2 &&
+        crowded &&
+        y > 125 &&
+        !placed.some(([a, b]) => Math.abs(a - x) < 60 && Math.abs(b - y) < 46)
+      el.classList.toggle('questMark', badge)
+      el.hidden = outOfView || (crowded && !badge) || (!compact && y < 104)
+      if (!el.hidden) {
+        placed.push([x, y])
+        el.style.transform =
+          'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translate(-50%,-100%)'
+      }
+    }
+  }
   function floor() {
     stop()
     document.querySelector('#game').prepend(canvas)
@@ -397,7 +464,7 @@ export async function createView(canvas, g, settings) {
     if (third) {
       const { back, height, pitch } = chase(pose, camera.aspect, camera.fov, dt, motion())
       camera.position.set(pivot.x + Math.sin(y) * back, height, pivot.z + Math.cos(y) * back)
-      camera.rotation.x = -pitch + 0.018 * hit
+      camera.rotation.x = -pitch + 0.018 * hit + (mode === 'town' ? Math.min(0.046, back * 0.01) : 0)
       player.root.position.copy(pivot)
       player.root.rotation.y = y
       player.pose(
@@ -507,12 +574,15 @@ export async function createView(canvas, g, settings) {
       running = false
       return
     }
-    if (document.querySelector('dialog[open]')) {
+    if (
+      document.querySelector('dialog[open]') ||
+      (mode === 'town' && !document.body.classList.contains('walking'))
+    ) {
       last = ms
       requestAnimationFrame(render)
       return
     }
-    if (mode === 'play' && frames++ < 90 && ms - last > 47 && ++slow === 30) {
+    if (mode !== 'create' && frames++ < 90 && ms - last > 47 && ++slow === 30) {
       quality = 0.75
       resize()
     }
@@ -535,6 +605,13 @@ export async function createView(canvas, g, settings) {
     swing = Math.max(0, swing - dt * 3.1)
     spell = Math.max(0, spell - dt * 2.3)
     follow(dt, t)
+    if (mode === 'town') {
+      hall.update(t, pivot)
+      signs()
+      renderer.render(scene, camera)
+      requestAnimationFrame(render)
+      return
+    }
     hall.update(t, camera.position, settings.thirdPerson ? pivot : null)
     updateCharacters(dt, t)
     dust(time)
@@ -545,6 +622,10 @@ export async function createView(canvas, g, settings) {
   const ray = new T.Raycaster()
   function pick(x, y) {
     ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
+    if (mode === 'town') {
+      const i = hall.pick(ray)
+      return i >= 0 && clear(sightlines, { x: pivot.x / TILE, z: pivot.z / TILE }, plan.stops[i]) ? i : -1
+    }
     const hits = ray.intersectObjects(
       [...characters.map((c) => c.model), ...hall.pickups.map((p) => p.sprite)],
       false,
@@ -638,6 +719,10 @@ export async function createView(canvas, g, settings) {
       spinTo += (direction * pi) / 2
     },
     floor,
+    village,
+    walk(p) {
+      travel.push(p)
+    },
     pick,
     hover(x, y) {
       focus = pick(x, y)

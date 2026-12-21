@@ -1,3 +1,4 @@
+import { region, townState, restoreFloor, storeFloor, completed, deliveries, retireValue } from './roads.js'
 import { id, generate, random } from './generate.js'
 import { traps } from './catalog.js'
 import { hasRing, trueSight } from './survival.js'
@@ -79,24 +80,44 @@ export function remember(g) {
 // Saves made before the return journey only have their current floor. Regenerate
 // missing maps from the seed, without replenishing already claimed rewards.
 export function ascend(g, monsters, fx, log) {
+  if (g.road && g.floor === 1) {
+    const s = townState(g)
+    s.secured = true
+    s.stolen = !s.guardianSlain
+    g.returning = false
+    g.inTown = true
+    g.poison = g.chill = g.snare = 0
+    log(g, region(g).relic + ' returned to ' + region(g).town + '!', 'gold')
+    fx.push({ kind: 'homecoming' })
+    return
+  }
   if (g.floor === 1) {
     g.status = 'won'
     log(g, 'You carry the Heart of the Iris into daylight!', 'gold')
     fx.push({ kind: 'level' })
     return
   }
-  g.floor--
-  const saved = g.past[g.floor]
-  delete g.past[g.floor]
-  const floor = saved || {
-    ...generate(g.seed, g.floor, false, monsters),
-    loot: [],
-    seen: {},
-    visited: {},
-    floorTurns: 0,
-    lit: false,
+  if (g.road) {
+    storeFloor(g)
+    restoreFloor(g, g.floor - 1)
+    g.key = true
+    g.dir = 2
+    g.rust = 0
+    if (g.floor % 2 === 0) g.rations++
+  } else {
+    g.floor--
+    const saved = g.past[g.floor]
+    delete g.past[g.floor]
+    const floor = saved || {
+      ...generate(g.seed, g.floor, false, monsters),
+      loot: [],
+      seen: {},
+      visited: {},
+      floorTurns: 0,
+      lit: false,
+    }
+    Object.assign(g, floor, { boss: false, key: true, dir: 2, rust: 0 })
   }
-  Object.assign(g, floor, { boss: false, key: true, dir: 2, rust: 0 })
   const vault = g.rooms.find((r) => r.kind === 'vault') || g.rooms[1]
   const candidates = Object.keys(g.tiles)
     .map((k) => k.split(',').map(Number))
@@ -116,10 +137,14 @@ export function ascend(g, monsters, fx, log) {
     const pos = candidates.findIndex(([a, b]) => Math.hypot(a - x, b - z) > 8)
     if (pos < 0) break
     const [[a, b]] = candidates.splice(pos, 1)
-    const hp = monsters[type].hp + 8
+    const hp = monsters[type].hp + 8 + (g.road ? g.road.site * 9 + Math.min(g.floor, 8) : 0)
     g.units.push({ x: a, z: b, type, uid: next++, hp, max: hp, awake: true, frozen: 0 })
   }
-  log(g, 'The Iris stirs. Reach the entry portal on floor ' + g.floor + '.', 'violet')
+  log(
+    g,
+    'Reach the entry portal on floor ' + g.floor + '.' + (g.road && g.floor % 2 === 0 ? ' +1 ration.' : ''),
+    'violet',
+  )
   fx.push({ kind: 'descend' })
 }
 
@@ -132,11 +157,26 @@ export function startEscape(g, fx, log) {
   g.poison = 0
   g.drain = 0
   for (const u of g.units) u.awake = true
-  log(g, 'Heart of the Iris recovered! +3 rations. Escape through the entry portal.', 'gold')
+  log(
+    g,
+    (g.road ? region(g).relic : 'Heart of the Iris') +
+      ' recovered! +3 rations. Escape through the entry portal.',
+    'gold',
+  )
   fx.push({ kind: 'loot' })
 }
 
 export function score(g) {
+  if (g.road) {
+    const depths = g.road.towns.reduce((n, s) => n + s.deep, 0)
+    return (
+      (g.status === 'won' ? retireValue(g).total + 5000 : g.gold) +
+      g.kills * 12 +
+      depths * 150 +
+      completed(g) * 1000 +
+      deliveries(g) * 250
+    )
+  }
   return (
     g.gold + g.kills * 12 + g.deepest * 150 + (g.returning ? 1000 : 0) + (g.status === 'won' ? 2500 : 0)
   )
@@ -144,7 +184,7 @@ export function score(g) {
 
 export function leaveBones(g) {
   const grave = g.grave
-  if (!grave || grave.floor !== g.floor || g.returning) return
+  if (!grave || (grave.site ?? 0) !== (g.road?.site ?? 0) || grave.floor !== g.floor || g.returning) return
   const cells = Object.keys(g.tiles)
     .map((k) => k.split(',').map(Number))
     .filter(([x, z]) => ![g.gate, g, ...g.loot, ...g.traps, ...g.units].some((o) => o.x === x && o.z === z))

@@ -1,3 +1,4 @@
+import { completed, deliveries, retireValue } from './roads.js'
 import { score } from './expedition.js'
 import { provision } from './equipment.js'
 
@@ -21,7 +22,7 @@ export const classes = [
     power: 8,
     magic: 7,
     icon: 'sword',
-    title: 'Twin blades and heavy strikes',
+    title: 'Melee kills restore 2 HP',
   },
 ]
 export const dyes = [
@@ -98,12 +99,22 @@ export function saveBook(store = storage) {
           z,
           status,
           level,
+          ...(g.road
+            ? {
+                site: g.road.site,
+                relics: completed(g),
+                quests: deliveries(g),
+                treasure: retireValue(g).total,
+              }
+            : {}),
           score: score(g),
           cause: g.messages.at(-1)?.text,
         }
         const next = {
           grave: status === 'dead' ? result : chronicle.grave,
-          scores: [...chronicle.scores, result].sort((a, b) => b.score - a.score).slice(0, 10),
+          scores: [...chronicle.scores, result]
+            .sort((a, b) => b.score - a.score)
+            .filter((entry, i) => i < 10 || entry.status === 'won'),
         }
         if (store.set('chronicle', next)) {
           Object.assign(chronicle, next)

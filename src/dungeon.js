@@ -1,3 +1,4 @@
+import { theme, regionSeed } from './roads.js'
 import { hues } from './ornaments.js'
 import { roomTone } from './rooms.js'
 import * as T from 'three'
@@ -146,17 +147,18 @@ export function buildDungeon(scene, g, tex) {
     pickups = [],
     burn = [],
     meshes = []
-  const rand = random(g.seed + g.floor)
-  const aura = hues[g.floor - 1]
-  const decor = random(g.seed ^ (g.floor * 51793))
-  const ambient = themes[g.floor - 1]
+  const depth = theme(g)
+  const rand = random(regionSeed(g) + g.floor)
+  const aura = hues[depth - 1]
+  const decor = random(regionSeed(g) ^ (g.floor * 51793))
+  const ambient = themes[depth - 1]
   const add = (object, x, y, z) => {
     scene.add(object)
     object.position.set(x, y, z)
     meshes.push(object)
     return object
   }
-  const stone = masonry(tex, g.floor)
+  const stone = masonry(tex, depth)
   const acid = { x: 0, y: 0.41, z: 0, color: [0.24, 1, 0.055], power: 0 }
   const treasure = { x: 0, y: 0.4, z: 0, color: [1, 0.48, 0.03], power: 0 }
   const flare = { x: 0, y: 1.45, z: 0, color: ambient, power: 0 }
@@ -269,7 +271,7 @@ export function buildDungeon(scene, g, tex) {
     return obj
   }
   function torch(x, y, z, scale = 1, cold = false) {
-    if (g.floor === 3 || g.floor === 5) cold = !cold
+    if (depth === 3 || depth === 5) cold = !cold
     const shade = cold ? 0x38baff : 0xff7111
     const metal = [0.16, 0.12, 0.18]
     ring(x, y - 0.54 * scale, z, 0.093 * scale, 0.86 * scale, metal)
@@ -587,7 +589,7 @@ export function buildDungeon(scene, g, tex) {
   for (let i = 0; i < 3; i++)
     box(0, 0.095 + i * 0.17, -11.75 - i * 0.29, 4.55 - i * 0.42, 0.19, 1.63 - i * 0.31, edge)
   box(0, 2.1, -12.35, 3.4, 3.2, 0.22, dark, true)
-  const gate = add(new T.Mesh(new T.CircleGeometry(1.7, 64), vortex(g.floor)), 0, 2.78, -12.18)
+  const gate = add(new T.Mesh(new T.CircleGeometry(1.7, 64), vortex(depth)), 0, 2.78, -12.18)
   gate.scale.y = 1.26
   const sigil = panel(tex.seal, 0, 2.79, -12.14, 3.23, 3.23, 0xffcbff)
   sigil.material.opacity = g.boss ? 0.32 : 0.87
@@ -600,7 +602,7 @@ export function buildDungeon(scene, g, tex) {
   circle.material.blending = T.AdditiveBlending
   circle.material.opacity = 0.6
   circle.renderOrder = -1
-  light(0, 0.56, -5.6, themes[g.floor - 1], 4.4)
+  light(0, 0.56, -5.6, themes[depth - 1], 4.4)
   for (const room of g.rooms.slice(1)) {
     const x = room.x * TILE,
       z = room.z * TILE
@@ -674,7 +676,7 @@ export function buildDungeon(scene, g, tex) {
     const mark = panel(tex.seal, x, 0.022, z, shrine ? 7 : 4, shrine ? 7 : 4, aura)
     mark.rotation.x = -pi / 2
     mark.material.opacity = 0.53
-    light(x, 2, z, themes[g.floor - 1], 7)
+    light(x, 2, z, themes[depth - 1], 7)
   }
   // Retain each fixture's own opacity, including dim glows and light shafts.
   const fixtures = meshes
@@ -720,13 +722,19 @@ export function buildDungeon(scene, g, tex) {
     const x = item.x * TILE,
       z = item.z * TILE,
       box = item.type === 'chest',
-      key = item.type === 'key'
+      key = item.type === 'key' || item.type === 'errand'
     const forge = item.type === 'sword',
       spring = item.type === 'spring'
     const raised = box && g.rooms.some((r) => r.kind === 'treasury' && r.x === item.x && r.z === item.z)
-    const size = box ? 1.05 : key ? 1.18 : forge ? 1.5 : 0.78
+    const size = item.type === 'relic' ? 1.68 : box ? 1.05 : key ? 1.18 : forge ? 1.5 : 0.78
     const sprite = prop(
-      spring ? 'frost' : item.gear ? 'item-' + item.gear.slot : item.label || item.type,
+      item.type === 'relic'
+        ? 'relic' + g.road.site
+        : spring
+          ? 'frost'
+          : item.gear
+            ? 'item-' + item.gear.slot
+            : item.label || item.type,
       x,
       z,
       size,
@@ -736,7 +744,7 @@ export function buildDungeon(scene, g, tex) {
       x,
       0.6,
       z,
-      box ? 2.68 : 2.14,
+      item.type === 'relic' ? 5 : box ? 2.68 : 2.14,
       item.type === 'potion'
         ? 0xff164b
         : item.label || item.type === 'coffer'

@@ -1,5 +1,6 @@
 @import './front.css';
 @import './inventory.css';
+@import './town.css';
 @font-face {
   font-family: Jacquard;
   src: url('./assets/fonts/jacquard-12-latin-400-normal.woff2') format('woff2');
