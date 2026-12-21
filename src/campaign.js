@@ -11,6 +11,7 @@ import {
   allHome,
   retreatBlock,
 } from './roads.js'
+import { decorate } from './regions.js'
 import { generate } from './generate.js'
 import { stats, award, lootDice, describe } from './equipment.js'
 
@@ -20,7 +21,7 @@ export function dungeonFloor(g, monsters) {
   const r = region(g),
     last = g.floor === r.depth
   const seed = regionSeed(g) ^ Math.imul(g.floor, 0x239b961b)
-  const floor = generate(seed, rank(g), last, monsters)
+  const floor = generate(seed, rank(g), last, monsters, g.road.site)
   const extra =
     g.road.site * 7 +
     g.road.site ** 2 +
@@ -55,6 +56,7 @@ export function dungeonFloor(g, monsters) {
     floor.loot.push({ type: 'relic', name: r.relic, x: vault.x, z: vault.z })
   }
   if (g.floor === r.on) addErrand(floor, r)
+  decorate(floor, g.road.site, seed)
   return floor
 }
 function addErrand(floor, r) {

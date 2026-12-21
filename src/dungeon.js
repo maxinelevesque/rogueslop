@@ -1,3 +1,4 @@
+import { buildLandmarks } from './landmarks.js'
 import { theme, regionSeed } from './roads.js'
 import { hues } from './ornaments.js'
 import { roomTone } from './rooms.js'
@@ -691,10 +692,11 @@ export function buildDungeon(scene, g, tex) {
     const fire = glow(x, 0.21, z, 2.64, 0xff2411, 0.48)
     runes.push({ trap, mark, warning, fire })
   }
+  const showLandmarks = buildLandmarks(g, tex, { add, panel, glow, ring })
   const marks = g.units
-    .filter((u) => ['seer', 'dragon'].includes(u.type))
+    .filter((u) => u.boss || ['seer', 'dragon'].includes(u.type))
     .flatMap((unit) =>
-      Array.from({ length: unit.type === 'dragon' ? 6 : 1 }, (_, index) => {
+      Array.from({ length: unit.boss ? 12 : unit.type === 'dragon' ? 6 : 1 }, (_, index) => {
         const ring = panel(tex.rune, 0, 0.085, 0, 2.75, 2.75, 0xff7668)
         ring.rotation.x = -pi / 2
         return { unit, ring, index }
@@ -787,6 +789,7 @@ export function buildDungeon(scene, g, tex) {
       previous = t
       const u = stone.uniforms
       const range = visionRange(g)
+      showLandmarks(t, range)
       u.sight.value = Math.min(range, 100) * TILE
       u.traveler.value.set(g.x * TILE, g.z * TILE)
       u.time.value = t

@@ -1,3 +1,4 @@
+import { landmarks, domains, spent, active } from './regions.js'
 import { trueSight, visionRange } from './survival.js'
 import { id, clear, visible as canSee, distance } from './game.js'
 
@@ -33,6 +34,17 @@ export function drawMap(canvas, g, full = false) {
     rect(a, b, scale, '#35294d')
     rect(a, b, scale - 1, '#4e3c67')
   }
+  for (const p of landmarks(g)) {
+    if (spent(p)) continue
+    for (const q of p.danger)
+      if (g.seen[id(q.x, q.z)])
+        rect(q.x, q.z, scale * 0.64, active(g, p, g.floorTurns + 1) ? '#da5668' : '#758fc4')
+  }
+  for (const p of landmarks(g))
+    if (!p.used && g.seen[id(p.x, p.z)]) {
+      rect(p.x, p.z, scale * 0.9, domains[p.site].color)
+      rect(p.x, p.z, scale * 0.47, '#1c1230')
+    }
   for (const p of g.traps || []) {
     if (p.hidden && !trueSight(g)) continue
     if (!g.seen[id(p.x, p.z)]) continue
@@ -74,6 +86,8 @@ export function drawMap(canvas, g, full = false) {
     }
   }
   for (const u of g.units) {
+    for (const q of u.mark?.line || (u.mark ? [u.mark] : []))
+      if (g.seen[id(q.x, q.z)]) rect(q.x, q.z, scale * 0.91, '#ff2346')
     if (!g.seen[id(u.x, u.z)]) continue
     if (canSee(g, u)) rect(u.x, u.z, Math.round(scale * (u.boss ? 0.75 : 0.44)), '#ff4d60')
     else if (u.disguised && distance(g, u) <= visionRange(g) && clear(g, g, u))

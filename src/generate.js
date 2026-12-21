@@ -25,7 +25,16 @@ export function roomAt(g) {
   return g.rooms.find((r) => Math.abs(g.x - r.x) <= r.w && Math.abs(g.z - r.z) <= r.d)
 }
 
-export function generate(seed, floor, boss, monsters) {
+// Each province favours a different floor plan. Classic seeds keep the
+// original chamber distribution when no province is supplied.
+const plans = [
+  ['hall', 'octagon', 'cross', 'cloister', 'cloister'],
+  ['hall', 'hall', 'hall', 'cross', 'octagon'],
+  ['cross', 'octagon', 'octagon', 'hall', 'octagon'],
+  ['cloister', 'cross', 'cloister', 'cross', 'hall'],
+  ['cross', 'cross', 'cross', 'octagon', 'cloister'],
+]
+export function generate(seed, floor, boss, monsters, site) {
   const rand = random(Math.imul(seed, 0x9e3779b1) ^ Math.imul(floor, 0x85ebca6b))
   const roll = (n) => Math.floor(rand() * n)
   const shuffle = (list) => {
@@ -94,8 +103,8 @@ export function generate(seed, floor, boss, monsters) {
   const kinds = shuffle(['spring', 'forge', 'treasury', 'library', 'crypt', 'roost', 'cavern'])
   function chamber(x, z) {
     const kind = kinds.shift() || ['treasury', 'roost', 'crypt', 'cavern'][roll(4)]
-    const shape = ['hall', 'hall', 'octagon', 'cross', 'cloister'][roll(5)]
-    const square = shape === 'cloister' || shape === 'cross'
+    const shape = (plans[site] ?? ['hall', 'hall', 'octagon', 'cross', 'cloister'])[roll(5)]
+    const square = site === 1 || shape === 'cloister' || shape === 'cross'
     const w = square ? 2 : 1 + roll(2)
     const d = square || w === 1 ? 2 : 1 + roll(2)
     return room(kind, x + roll(3) - 1, z + roll(3) - 1, w, d, shape)
@@ -133,7 +142,9 @@ export function generate(seed, floor, boss, monsters) {
     joined.add(link[1])
     edges.splice(edges.indexOf(link), 1)
   }
-  for (const link of shuffle(edges).slice(0, roll(edges.length + 1))) connect(...link)
+  shuffle(edges)
+  const extraLinks = site === 1 ? edges.length : site === 3 ? 0 : roll(edges.length + 1)
+  for (const link of edges.slice(0, extraLinks)) connect(...link)
 
   const flank = floor % 2 ? 1 : -1
   foe(['slime', 'bat', 'skeleton', 'eye', 'eye'][floor - 1], 0, -2)

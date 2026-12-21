@@ -1,3 +1,4 @@
+import { atLandmark, invokeLabel, terrainHint } from './regions.js'
 import { place, region, roads, townState, contract } from './roads.js'
 import { purchase, liftLabel } from './campaign.js'
 import { village, street, walk, route, nearby } from './village.js'
@@ -177,6 +178,7 @@ function fieldNotices() {
   document.body.classList.toggle('visions', !!g.visions)
   document.body.classList.toggle('dark', isDark(g) || !!g.blindness)
   if (g.units.some((u) => inBlast(u.mark, g))) danger.push('Marked! Move')
+  if (terrainHint(g)) danger.push(terrainHint(g))
   if (g.snare) danger.push('Held ' + g.snare)
   if (g.blindness) danger.push('Blind ' + g.blindness)
   else if (isDark(g)) danger.push('Dark · Light oil')
@@ -188,6 +190,18 @@ function fieldNotices() {
   $('#danger').hidden = !danger.length
   $('#danger').textContent = danger.slice(0, 2).join(' · ')
   const take = $('#take')
+  const seal = atLandmark(g)
+  if (seal && !item) {
+    take.hidden = false
+    take.dataset.action = 'invoke'
+    take.innerHTML =
+      '<span>' +
+      invokeLabel(g, seal) +
+      '<small>1 turn' +
+      (seal.harvested ? '' : ' · +1 starshard') +
+      '</small></span>'
+    return
+  }
   take.hidden = !item
   if (!item) return
   const full = item.label && !item.ward && pouchCount(g) >= pouchSize
@@ -859,6 +873,7 @@ function input(action, uid) {
 }
 const keys = {
   x: 'field',
+  u: 'invoke',
   j: 'journal',
   t: 'lift',
   c: 'search',

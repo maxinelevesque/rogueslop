@@ -20,6 +20,8 @@ import {
   retire,
   joinRoad,
 } from './campaign.js'
+import { invoke, groundTurn, landmarkStory } from './regions.js'
+import { guardianTurn } from './guardians.js'
 import { adventurer, classes } from './saves.js'
 import { provision, stats, award, describe, lootDice, worn } from './equipment.js'
 import { bestiary, flying, inBlast, breathLine } from './bestiary.js'
@@ -219,6 +221,7 @@ export function log(g, text, tone = 'plain') {
   if (g.messages.length > 40) g.messages.shift()
 }
 export function nameOf(u) {
+  if (u.echo) return 'Your reflection'
   return u.boss ? u.title || 'The Last Iris' : (u.elite ? u.elite + ' ' : '') + monsters[u.type].name
 }
 export const reach = (g) => (weaponType(worn(g, 'weapon')) === 'Spear' ? 3.01 : 2.01)
@@ -275,6 +278,11 @@ function hurt(g, u, damage, fx, crit = false) {
   }
   g.units.splice(g.units.indexOf(u), 1)
   const s = stats(g)
+  if (u.conjured) {
+    fx.push({ kind: 'kill', uid: u.uid, x: u.x, z: u.z })
+    log(g, nameOf(u) + ' dissolves into dust.', 'ice')
+    return
+  }
   const xp = monsters[u.type].xp + (u.elite ? 4 : 0)
   g.xp += xp
   g.gold += (g.road ? Math.ceil(xp / 2) : xp) + s.bonus
@@ -602,8 +610,15 @@ function takeDamage(g, damage, fx, attacker) {
   if (blocked) log(g, 'Aegis absorbs ' + blocked + ' damage.', 'ice')
   if (!damage) return
   g.hp = Math.max(0, g.hp - damage)
-  log(g, (attacker ? nameOf(attacker) : 'Blood rune') + ' hits you for ' + damage + '.', 'hurt')
-  fx.push({ kind: 'ouch', uid: attacker?.uid, amount: damage })
+  log(
+    g,
+    (attacker?.hazard ? attacker.title : attacker ? nameOf(attacker) : 'Blood rune') +
+      ' hits you for ' +
+      damage +
+      '.',
+    'hurt',
+  )
+  fx.push({ kind: 'ouch', uid: attacker?.uid, amount: damage, x: attacker?.x, z: attacker?.z })
   if (!g.hp) g.status = 'dead'
 }
 
@@ -691,7 +706,8 @@ function enemyTurn(g, fx, noise) {
       u.burning--
       hurt(g, u, 3, fx)
       if (u.hp <= 0) continue
-    } else if (type === 'troll' && !u.frozen) u.hp = Math.min(u.max, u.hp + 2)
+    } else if (type === 'troll' && !u.frozen && (!u.boss || u.hp * 2 > u.max))
+      u.hp = Math.min(u.max, u.hp + 2)
     if (u.thaw) u.thaw--
     if (g.road && u.frozen && u.boss) u.frozen = Math.min(u.frozen, 1)
     if (u.frozen > 0) {
@@ -720,7 +736,8 @@ function enemyTurn(g, fx, noise) {
       log(g, 'A roar wakes the den!', 'hurt')
     }
     if (g.shadow && dist > 1 && !u.mark) continue
-    if (type === 'medusa' && dist <= 4 && clear(g, u, g) && g.turn % 4 === 0 && !trueSight(g)) {
+    if (guardianTurn(g, u, fx, log, dist <= 5 && clear(g, u, g))) continue
+    if (!u.boss && type === 'medusa' && dist <= 4 && clear(g, u, g) && g.turn % 4 === 0 && !trueSight(g)) {
       g.visions = 8
       log(g, 'Medusa twists your sight!', 'violet')
       continue
@@ -732,10 +749,16 @@ function enemyTurn(g, fx, noise) {
     if (blast) {
       delete u.mark
       if (!inBlast(blast, g)) {
-        log(g, 'Fire scorches empty stone.', 'ice')
+        log(g, blast.rite ? 'Dodged ' + blast.rite + '!' : 'Fire scorches empty stone.', 'ice')
         continue
       }
-    } else if (!fleeing && (type === 'seer' || type === 'dragon') && dist <= 5 && clear(g, u, g)) {
+    } else if (
+      !u.boss &&
+      !fleeing &&
+      (type === 'seer' || type === 'dragon') &&
+      dist <= 5 &&
+      clear(g, u, g)
+    ) {
       u.mark = type === 'dragon' ? breathLine(g, u) : { x: g.x, z: g.z }
       log(
         g,
@@ -752,7 +775,8 @@ function enemyTurn(g, fx, noise) {
         monsters[u.type].power +
         enemyPower(g) +
         (u.boss ? 2 : 0) +
-        (blast ? 5 : 0) +
+        (blast ? (blast.second ? 7 : 5) : 0) +
+        (u.echo ? Math.floor(s.power / 3) : 0) +
         (u.fury || 0) +
         (type === 'hobgoblin' && u.hp * 2 < u.max ? 3 : 0) +
         (type === 'griffin' ? 2 : 0)
@@ -886,6 +910,7 @@ export function act(g, action, uid) {
       if (room?.kind && room.kind !== 'entry' && !g.visited[id(room.x, room.z)]) {
         g.visited[id(room.x, room.z)] = true
         if (room.kind === 'crypt') progress(g, 'chapels')
+        if (room.landmark) log(g, landmarkStory(room), 'gold')
         log(g, chambers[room.kind].name + ' discovered.', 'violet')
         if (room.den) log(g, 'Sleeping den. Take loot at your peril.', 'gold')
         if (room.dark && !g.lit && !g.light) log(g, 'Dark chamber. Use oil in Field actions.', 'violet')
@@ -895,6 +920,10 @@ export function act(g, action, uid) {
       triggerRune(g, g, fx)
       reveal(g)
     }
+  } else if (action === 'invoke') {
+    const error = invoke(g, fx, log, hurt)
+    if (error) return fail(error)
+    reveal(g)
   } else if (action === 'search') {
     search(g, fx, log)
   } else if (action === 'lantern') {
@@ -1031,6 +1060,7 @@ export function act(g, action, uid) {
     g.mp = Math.min(s.maxMp, g.mp + (action === 'wait' ? 3 : 1))
   if (g.status !== 'play') return fx
   survivalTurn(g, fx)
+  groundTurn(g, fx, log, takeDamage)
   if (g.status !== 'play') return fx
   if (g.returning && !distance(g, g.gate)) {
     ascend(g, monsters, fx, log)
