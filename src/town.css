@@ -1,0 +1,733 @@
+#town {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: radial-gradient(ellipse at 50% 10%, #33204d, #10091e 78%);
+  color: var(--cream);
+  font:
+    1.25rem/1.06 VT,
+    monospace;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) max(12px, env(safe-area-inset-bottom))
+    env(safe-area-inset-left);
+}
+#town:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+.town #world {
+  display: none;
+}
+.roadTop,
+.roadTop > div,
+.roadTop button,
+.roadTitle,
+.roadButtons,
+.resident,
+.ware,
+.speaker,
+.roadLedger {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.roadTop {
+  justify-content: space-between;
+  background: #140e26;
+  box-shadow:
+    0 2px #64517d,
+    0 5px #120921;
+  z-index: 1;
+  padding: 0.35rem max(3vw, 10px);
+  font:
+    1rem Pixel,
+    monospace;
+}
+.roadTop button {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  gap: 5px;
+}
+.roadTop svg {
+  width: 2rem;
+}
+.roadGear {
+  font: 1.7rem Arial;
+}
+.roadTop > div:first-child > span:nth-child(2) {
+  color: #ff9ca9;
+}
+.roadTop > div:first-child > span:nth-child(3) {
+  color: #aaeea2;
+}
+.townBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.village {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: clamp(245px, 46dvh, 650px);
+  overflow: hidden;
+  background: #10091e;
+}
+.village canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 70%;
+}
+.village:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#120c2ba3, transparent 46%, transparent 82%, #10091e);
+}
+.village > div,
+.roadHeading {
+  text-align: center;
+  text-shadow: var(--shadow);
+}
+.village > div {
+  position: absolute;
+  inset: 7% 0 auto;
+  z-index: 1;
+}
+.roadLabel {
+  font:
+    clamp(14px, 1.02rem, 25px) Pixel,
+    monospace;
+  letter-spacing: 0.12em;
+  color: var(--local);
+}
+#town h1,
+#town h2 {
+  font:
+    normal clamp(52px, min(10vw, 11dvh), 117px)/0.96 Jacquard,
+    serif;
+  margin: 5px 0;
+}
+#town h2 {
+  font-size: clamp(32px, 2.5rem, 62px);
+}
+.townFoot {
+  position: relative;
+  width: min(94%, 1110px);
+  margin: -1.6rem auto 0;
+  display: grid;
+  gap: 1.15rem;
+}
+.residents {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.resident,
+.ware,
+.roadButtons button,
+.landings .tab,
+.retireButton {
+  border: 2px solid #766089;
+  background: linear-gradient(#382648, #241934);
+  box-shadow:
+    inset 0 2px #bea3de35,
+    inset 0 -4px #11092288,
+    0 3px #090414;
+  min-height: 48px;
+  padding: 8px 12px;
+}
+.resident {
+  position: relative;
+  text-align: left;
+  padding-bottom: 13px;
+  gap: 9px;
+}
+.resident canvas,
+.speaker canvas {
+  width: clamp(48px, 5rem, 96px);
+  background: linear-gradient(#171128, #5b4067);
+  border: 1px solid #886480;
+}
+.resident span,
+.ware span {
+  flex: 1;
+  min-width: 0;
+}
+.resident b,
+.speaker b,
+.ware b,
+.errand strong {
+  font:
+    1.2rem Pixel,
+    monospace;
+  color: var(--cream);
+}
+.resident small,
+.ware small,
+.speaker small {
+  display: block;
+  font-size: 1.15rem;
+  color: #e2c7fa;
+  margin-top: 3px;
+  line-height: 1.05;
+}
+.resident em,
+.ware em,
+.roadLedger b {
+  font:
+    normal 1.12rem VT,
+    monospace;
+  color: var(--gold);
+}
+.resident em {
+  position: absolute;
+  top: -0.72rem;
+  right: 0.4rem;
+  background: #21162d;
+  border: 1px solid #987749;
+  padding: 1px 6px;
+}
+.depart {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid #79547b;
+  padding: 10px 0 5px;
+}
+.roadTitle svg,
+.mapDetail svg {
+  width: 3.4rem;
+  flex-shrink: 0;
+}
+.roadTitle span,
+.mapDetail span {
+  color: var(--local);
+}
+.roadButtons button,
+.retireButton {
+  font:
+    1.06rem Pixel,
+    monospace;
+  padding: 0.75rem 1.15rem;
+  min-height: 52px;
+}
+.roadButtons .goldButton:enabled,
+.retireButton {
+  background: linear-gradient(#ffd882, #e59550);
+  color: #28152b;
+  border-color: #ffe4ab;
+  text-shadow: 0 1px #ffdeb9;
+  box-shadow:
+    inset 0 -4px #994333,
+    0 3px #13061e;
+}
+.roadHint,
+.retireButton {
+  grid-column: 1/-1;
+  text-align: center;
+}
+.roadHint {
+  color: #ceafd9;
+  line-height: 1.08;
+  font-size: 1.12rem;
+}
+.roadMap {
+  width: min(94%, 60rem);
+  margin: auto;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding-top: 1rem;
+}
+.roadHeading h1 {
+  font-size: clamp(44px, 7vh, 80px) !important;
+}
+.mapStage {
+  width: min(100%, 83dvh);
+  position: relative;
+}
+.atlasArt {
+  width: 100%;
+  display: block;
+  outline: 2px solid #a48158;
+  box-shadow:
+    0 0 0 5px #291630,
+    0 12px 44px #090716;
+}
+.roadPin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 19%;
+  min-height: 54px;
+  height: 26%;
+  text-shadow: var(--shadow);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.roadPin span {
+  white-space: nowrap;
+  font-size: clamp(16px, 1.25rem, 29px);
+  background: #160e29db;
+  padding: 2px 5px;
+  border: 1px solid #806785;
+}
+.roadPin.lockedPin span {
+  color: #c4accf;
+}
+.roadPin.chosenPin span {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.roadPin.chosenPin:before {
+  content: '▼';
+  color: var(--gold);
+  position: absolute;
+  top: -5px;
+  font-size: 1.25rem;
+}
+.mapDetail {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 5px 12px;
+  max-width: 32rem;
+  margin: 0 auto;
+}
+.mapDetail p,
+.mapDetail .roadButtons {
+  grid-column: 1/-1;
+  margin: 0.25rem 0;
+  justify-content: center;
+}
+.mapDetail .roadButtons button {
+  flex: 1;
+  padding: 8px;
+}
+.speaker {
+  justify-content: center;
+  margin: 0 auto 0.7rem;
+  text-align: left;
+}
+.roadLedger {
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  background: #1d1233;
+  border-block: 1px solid #705083;
+  z-index: 1;
+  color: var(--local, #b9eec6);
+  padding: 5px 9px;
+  text-align: left;
+}
+.roadLedger b {
+  font-size: 1.45rem;
+}
+.roadLedger span:empty:before {
+  content: 'Purse';
+  color: var(--cream);
+}
+.ware {
+  width: 100%;
+  text-align: left;
+  margin-top: 8px;
+  padding: 8px;
+}
+.ware svg {
+  width: 2.4rem;
+  flex-shrink: 0;
+}
+.ware em {
+  font-size: 1.4rem;
+}
+.ware:disabled,
+.roadButtons button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.errand {
+  border-block: 1px solid #72507f;
+  padding: 14px 0;
+  margin-top: 12px;
+}
+.errand p {
+  margin: 0.6rem 0;
+}
+.errand strong {
+  color: var(--gold);
+}
+.landings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(65px, 1fr));
+  gap: 6px;
+}
+.landings .tab {
+  margin: 0;
+}
+.relicPrize svg {
+  width: 6rem;
+  margin: auto;
+  filter: drop-shadow(0 0 20px #f4c96177);
+}
+body:not(.still) .relicPrize svg {
+  animation: daybreak 1.1s ease-out both;
+}
+@keyframes daybreak {
+  from {
+    opacity: 0.25;
+    transform: translateY(12px) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 940px) {
+  .depart {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .roadButtons {
+    width: 100%;
+  }
+  .roadButtons button {
+    flex: 1;
+    padding: 8px;
+  }
+  .residents {
+    gap: 9px;
+  }
+  .resident {
+    padding: 10px 6px;
+  }
+  .resident canvas {
+    width: 3.2rem;
+  }
+  .resident small {
+    font-size: 1.02rem;
+  }
+}
+@media (max-width: 660px) {
+  .village {
+    min-height: clamp(216px, 36dvh, 420px);
+  }
+  .roadTop {
+    padding: 3px 8px;
+    font-size: clamp(14px, 3.8vw, 19px);
+    gap: 0;
+  }
+  .roadTop > div {
+    gap: 7px;
+  }
+  .roadTop button span:not(.roadGear) {
+    display: none;
+  }
+  .roadTop button {
+    min-width: 40px;
+  }
+  .townFoot {
+    margin-top: -1.35rem;
+    gap: 1rem;
+  }
+  .resident {
+    flex-direction: column;
+    gap: 4px;
+    text-align: center;
+    padding: 14px 3px 7px;
+  }
+  .resident canvas {
+    width: min(17vw, 82px);
+  }
+  .resident small {
+    font-size: clamp(16px, 4.4vw, 22px);
+  }
+  .resident b {
+    font-size: clamp(15px, 4.3vw, 24px);
+  }
+  .resident em {
+    right: auto;
+    font-size: clamp(15px, 4.1vw, 19px);
+    white-space: nowrap;
+  }
+  .roadTitle svg {
+    width: 2.6rem;
+  }
+  #town h2 {
+    font-size: clamp(29px, 8vw, 46px);
+  }
+  .roadTitle span,
+  .roadHint {
+    font-size: clamp(17px, 4.7vw, 22px);
+  }
+  .roadButtons {
+    gap: 6px;
+  }
+  .roadButtons button {
+    font-size: clamp(15px, 4.15vw, 21px);
+    padding: 6px 4px;
+  }
+  .roadPin span {
+    font-size: clamp(15px, 4vw, 23px);
+    padding: 2px;
+  }
+  .roadPin.chosenPin:before {
+    top: -12px;
+  }
+  .mapStage {
+    margin: 10px 0;
+    width: 98%;
+  }
+  .roadMap {
+    width: 94%;
+    gap: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .townBody {
+    display: grid;
+    grid-template-columns: 37% 63%;
+    align-items: stretch;
+  }
+  .townFoot {
+    margin: auto;
+    width: 96%;
+    gap: 7px;
+    padding-top: 16px;
+  }
+  .village {
+    min-height: 228px;
+  }
+  #town h1 {
+    font-size: 40px;
+  }
+  .roadLabel {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+  .depart {
+    gap: 5px;
+    padding: 3px 0;
+  }
+  .resident {
+    flex-direction: column;
+    text-align: center;
+    gap: 3px;
+    padding: 10px 3px 5px;
+  }
+  .resident canvas {
+    width: 44px;
+  }
+  .resident b {
+    font-size: 16px;
+  }
+  .resident small {
+    display: none;
+  }
+  .resident em {
+    right: auto;
+    font-size: 15px;
+    padding: 1px 4px;
+  }
+  .roadHint {
+    font-size: 17px;
+  }
+  .roadButtons button {
+    font-size: 16px;
+  }
+  .roadMap {
+    grid-template-columns: 55% 1fr;
+  }
+  .roadHeading {
+    display: none;
+  }
+  .mapStage {
+    width: 100%;
+  }
+}
+
+/* In the street, let the scene receive taps and reuse the dungeon thumb pad. */
+body.town.walking #world,
+body.town.walking #hud:not([hidden]) {
+  display: block;
+}
+body.town.walking #hud > :not(#touch) {
+  display: none;
+}
+body.walking #town {
+  pointer-events: none;
+  background: transparent;
+  overflow: hidden;
+}
+body.walking #town button {
+  pointer-events: auto;
+}
+body.walking .roadTop {
+  background: linear-gradient(#170d27ee, #170d27bb);
+  box-shadow: 0 2px #fbc57477;
+}
+.streetTitle,
+.streetHint,
+.streetSign,
+.streetDock button,
+.walkAgain {
+  color: #ffe9c4;
+  background: #170e2bed;
+  box-shadow:
+    0 3px #0d071d99,
+    0 0 0 2px #140922cf,
+    inset 0 0 0 2px #725580;
+  font:
+    clamp(18px, 1.3rem, 28px)/1 VT,
+    monospace;
+  padding: 0.4em 0.72em;
+  text-align: center;
+}
+.streetTitle,
+.streetHint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.streetTitle {
+  top: calc(env(safe-area-inset-top) + 4.1rem);
+  display: flex;
+  align-items: center;
+  gap: 0.54em;
+  color: var(--local);
+  font:
+    1.05rem Pixel,
+    monospace;
+}
+.heading {
+  color: #ffd477;
+  border-right: 1px solid #ffffff55;
+  padding-right: 0.5em;
+}
+.streetHint {
+  bottom: 26px;
+}
+#town .streetSign {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 76px;
+  padding: 4px 10px;
+  line-height: 1.03;
+  font-size: clamp(17px, 1.16rem, 23px);
+  color: #ffda84;
+  box-shadow:
+    inset 0 0 0 1.5px #daa956,
+    0 0 0 2px #160a25,
+    0 5px 12px #1006259c;
+}
+.streetSign b {
+  color: #fff1db;
+  font-weight: 400;
+  display: block;
+}
+.streetSign:after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: #ffc569;
+}
+.streetDock {
+  position: absolute;
+  display: grid;
+  gap: 9px;
+  bottom: var(--dock, 28px);
+  right: calc(var(--edge, 22px) + env(safe-area-inset-right));
+  width: clamp(112px, 32vw, 220px);
+}
+.streetDock button {
+  min-height: 50px;
+  font-size: clamp(19px, 1.32rem, 30px);
+  padding: 0.35em 0.1em;
+}
+.streetDock .streetAction {
+  background: linear-gradient(#ffdf82, #eda644);
+  color: #301526;
+  box-shadow:
+    0 3px #51242a,
+    0 0 0 2px #2f1727,
+    inset 0 0 0 2px #ffeb9b;
+}
+.streetDock button:active,
+.streetSign:active,
+.walkAgain:active {
+  filter: brightness(1.45);
+}
+#town .walkAgain {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  left: 14px;
+  min-height: 48px;
+  color: #ffdd86;
+}
+@media (any-pointer: coarse), (max-width: 960px) {
+  .streetHint {
+    display: none;
+  }
+  .streetTitle {
+    top: calc(env(safe-area-inset-top) + max(59px, 3.65rem));
+  }
+  .streetDock {
+    gap: 7px;
+    width: clamp(102px, 34vw, 207px);
+  }
+  .streetDock button {
+    min-height: clamp(44px, 6dvh, 66px);
+  }
+}
+@media (max-height: 520px) {
+  .streetTitle {
+    top: calc(env(safe-area-inset-top) + 55px);
+    font-size: 15px;
+  }
+  .streetDock {
+    width: min(25vw, 180px);
+    gap: 5px;
+  }
+  .streetDock button {
+    min-height: 41px;
+    font-size: 19px;
+    padding: 0.15em;
+  }
+  #town .streetSign {
+    min-width: 65px;
+    font-size: 16px;
+  }
+}
+
+#town .streetSign.questMark {
+  border-radius: 50%;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  line-height: 36px;
+}
+#town .questMark > * {
+  display: none;
+}
+.questMark:before {
+  content: '!';
+  font:
+    24px/1 Pixel,
+    monospace;
+}
+.questMark.done:before {
+  content: '✓';
+  color: var(--local);
+}

@@ -1,3 +1,4 @@
+import { liftLabel } from './campaign.js'
 import {
   amount,
   attributes,
@@ -35,7 +36,7 @@ import {
   pouchSize,
 } from './survival.js'
 import { vials, wands, findIcon, ringPowers, weaponType } from './catalog.js'
-import { gifts, log, supplies } from './game.js'
+import { giftsFor, log, supplies } from './game.js'
 import { icon } from './item-art.js'
 import { spriteURL } from './assets.js'
 
@@ -65,7 +66,8 @@ const compact = () => matchMedia('(max-width: 730px)').matches
 
 function risk(g, item, current) {
   const parts = []
-  if (item.slot === 'ring') parts.push('Worn rings use 25% more food.')
+  if (item.slot === 'ring')
+    parts.push(g.road ? 'Each ring adds 15% food use.' : 'Worn rings use 25% more food.')
   if (item.slot === 'weapon') {
     const perk = {
       Dagger: 'Deals 6 extra damage when thrown.',
@@ -271,7 +273,7 @@ function consumables(g, s) {
       .join('')}
     <div class="sectionHead">Actions <span>${g.barrier ? 'Aegis · ' + g.barrier + ' left' : ''}</span></div>
     <div class="quickActions">${btn('use:wait', g.chill ? 'Rest · Chilled' : 'Rest · +3 MP')}${btn('use:goldstorm', 'Goldstorm · 30g<small>24 damage within 6 tiles</small>', '', g.gold < 30)}</div>
-    <div class="keyState">${art('key')}${g.returning ? 'Heart of the Iris · Escape through the portal' : g.boss ? 'Final floor · Slay the Last Iris' : g.key ? 'Golden key · Return to the portal' : 'Golden key · Find the north vault'}</div></div>`
+    <div class="keyState">${art('key')}${g.road ? liftLabel(g) : g.returning ? 'Heart of the Iris · Escape through the portal' : g.boss ? 'Final floor · Slay the Last Iris' : g.key ? 'Golden key · Return to the portal' : 'Golden key · Find the north vault'}</div></div>`
 }
 
 function training(g) {
@@ -287,7 +289,12 @@ function training(g) {
       })
       .join('')}</div>
     <div class="sectionHead">Relics <span>Permanent for this run</span></div>
-    <div class="keepsakes">${gifts.map(([img, name, desc], i) => `<div>${art(img)}<b>${name} ×${g.relics[i]}</b><small>${desc}</small></div>`).join('')}</div>
+    <div class="keepsakes">${giftsFor(g)
+      .map(
+        ([img, name, desc], i) =>
+          `<div>${art(img)}<b>${name} ×${g.relics[i]}</b><small>${desc}</small></div>`,
+      )
+      .join('')}</div>
   </div>`
 }
 
@@ -397,6 +404,12 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
         .join('')}</nav>
       <div class="bagBody">${tab === 'gear' ? gearScreen(s) : tab === 'supplies' ? consumables(g, s) : tab === 'talents' ? training(g) : breakdown(g, s)}</div>
       <div class="invNotice" role="status">${notice}</div>`
+    if (g.inTown) {
+      for (const action of modal.querySelectorAll('[data-action^="inv:use:"]')) action.disabled = true
+      if (tab === 'supplies' && !notice)
+        modal.querySelector('.invNotice').textContent =
+          'Use supplies in the dungeon. Rest at the inn in town.'
+    }
     if (tab === 'gear') {
       modal.querySelector('#gearFilter').onchange = (e) => handle('inv:filter:' + e.target.value)
       modal.querySelector('.packGrid').scrollTop = packScroll
