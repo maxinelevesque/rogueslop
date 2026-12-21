@@ -200,6 +200,12 @@ svg {
   --hi: #ffdc94;
   --lo: #65402c;
 }
+#portrait img,
+.role img,
+.record img,
+.guide img {
+  image-rendering: auto;
+}
 #portrait img {
   display: block;
   position: absolute;
@@ -1826,7 +1832,6 @@ dialog:has(#atlas) .legend {
 }
 .guide img {
   width: clamp(48px, 5rem, 18vw);
-  image-rendering: pixelated;
 }
 
 #take small svg {
