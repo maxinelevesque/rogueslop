@@ -177,6 +177,12 @@ Find a legendary piece in sealed coffers or visit **Shop → Forbidden lots**. E
 
 Try the Mortgage for 10,000 gold. Until you repay 11,000 in town, an Auditor hunts you every 80 turns. The Second Moon doubles your bolts and frost, and enemy ranged hits too. The Egg needs ten fresh descents. The Boots retrace one step per floor without undoing loot or combat. The Stomach absorbs spare gear up to four points per attribute. Always remove your third ring before removing the Ring of More Rings.
 
+## Cathedral of Excess
+
+Seek a strange side chamber on every first floor and on some deeper descents. The casino, skeletal parliament, old chapel, ferry and moth city each offer a one-time decision through **Field actions**. Inhabited, unexplored rooms change as time passes. Explore or clear a room to keep the changes from spreading there.
+
+**Field actions → Apotheosis** tracks the seals, relics, talents, artifacts and oaths behind your transformation. Look for a halo at 25 and wing ornaments at 50. **Settings → Reflections & dense particles** controls the extra rendering pass. Slow frames automatically lower resolution and disable the pass. Motion effects control critical lunges, rotating seals and particles.
+
 ## Source
 
 - [Regional seals](src/regions.js), [guardians](src/guardians.js), [town stories](src/stories.js), [workshop](src/workshop.js) and [weather](src/weather.js)

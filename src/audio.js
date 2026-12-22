@@ -1,3 +1,4 @@
+import { glory } from './marvels.js'
 import { musicState, panOf } from './sky.js'
 // Synthesized effects and a slow modal sequence, unlocked by the first gesture.
 export function audio(settings, current = () => null) {
@@ -72,6 +73,11 @@ export function audio(settings, current = () => null) {
         }
         if (intensity === 0 && beat % 8 === 4) note(pitch(19), pitch(19), 1.7, 0.026)
         if (intensity >= 2 && beat % 2 === 0) note(99, 33, 0.2, 0.094, 'triangle')
+        if (intensity === 3 || (current()?.road && glory(current()) >= 50 && intensity >= 2)) {
+          note(125, 34, 0.18, 0.11, 'sine', 0.08)
+          note(pitch(beat % 2 ? -12 : -7), pitch(-12), 0.13, 0.025, 'square', 0.155)
+          if (beat % 4 === 2) note(8200, 760, 0.066, 0.019, 'triangle', 0.09)
+        }
         if (intensity === 3) {
           note(pitch(7), pitch(6), 0.24, 0.031, 'sawtooth')
           if (beat % 4 === 3) note(180, 54, 0.14, 0.083, 'triangle', 0.14)

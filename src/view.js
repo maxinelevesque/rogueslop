@@ -7,6 +7,8 @@ import { looks } from './creatures.js'
 import { paintIcon } from './item-art.js'
 import { stainedGlass, shaft, border, cobweb } from './ornaments.js'
 import { sorcery } from './sorcery.js'
+import { polishedStone } from './reflections.js'
+import { glory } from './marvels.js'
 import { heroModel } from './hero.js'
 import { roomTextures } from './rooms.js'
 import * as T from 'three'
@@ -114,6 +116,8 @@ export async function createView(canvas, g, settings) {
   scene.fog = new T.FogExp2(0x230e40, 0.036)
   const tex = await textures()
   const magic = sorcery(scene, tex)
+  const polish = polishedStone(renderer)
+  let impactTime = 0
   let mode = 'home',
     stage,
     player,
@@ -187,7 +191,7 @@ export async function createView(canvas, g, settings) {
     focus = null
   const motion = () => settings.motion
   const bits = new T.BufferGeometry()
-  const count = 370
+  const count = 2200
   const pos = new T.BufferAttribute(new Float32Array(count * 3), 3)
   const col = new T.BufferAttribute(new Float32Array(count * 3), 3)
   bits.setAttribute('position', pos)
@@ -209,7 +213,9 @@ export async function createView(canvas, g, settings) {
   function dust(t) {
     const palette = dustColors[g.road?.site ?? 0]
     particles.visible = motion()
-    for (let i = 0; i < count; i++) {
+    const total = quality < 1 || !settings.splendor ? 370 : count
+    bits.setDrawRange(0, total)
+    for (let i = 0; i < total; i++) {
       const [a, b, c] = seeds[i],
         p = hall.burn[i % hall.burn.length]
       const phase = (c + t * (a * 0.34 + 0.27)) % 1
@@ -226,7 +232,7 @@ export async function createView(canvas, g, settings) {
         pos.setXYZ(
           i,
           Math.round(pivot.x / 24 - a + 0.5) * 24 + (a - 0.5) * 24 + Math.cos(t * 0.55 + i) * 0.4,
-          (c * 5 + t * (g.road?.site === 1 ? 0.83 : 0.14)) % 5.8,
+          (c * 7 + t * (g.road?.site === 1 ? 0.83 : g.road?.site === 2 ? 2.7 : 0.14)) % 7,
           Math.round(pivot.z / 24 - b + 0.5) * 24 + (b - 0.5) * 24,
         )
         const f = 0.48 + 0.43 * Math.sin(i + t * 2.1)
@@ -459,6 +465,11 @@ export async function createView(canvas, g, settings) {
       camera.position.set(pivot.x, 1.62 + 0.062 * bounce + 0.006 * Math.sin(t * 1.9), pivot.z)
       camera.rotation.x = -0.048 + 0.044 * hit
     }
+    if (motion() && impactTime > 0) {
+      impactTime = Math.max(0, impactTime - dt * 3.4)
+      camera.translateZ(-0.29 * Math.sin(Math.PI * impactTime))
+      camera.rotation.z = 0.025 * Math.sin(impactTime * 6.28)
+    } else camera.rotation.z = 0
     camera.updateMatrixWorld()
   }
   function updateCharacters(dt, t) {
@@ -615,11 +626,12 @@ export async function createView(canvas, g, settings) {
       requestAnimationFrame(render)
       return
     }
-    hall.update(t, camera.position, settings.thirdPerson ? pivot : null)
+    const wet = settings.splendor && quality >= 1 && motion()
+    hall.update(t, camera.position, settings.thirdPerson ? pivot : null, wet)
     updateCharacters(dt, t)
     dust(time)
     magic.update(dt)
-    renderer.render(scene, camera)
+    polish(scene, camera, t, wet, g.road?.site === 2)
     requestAnimationFrame(render)
   }
   const ray = new T.Raycaster()
@@ -669,6 +681,9 @@ export async function createView(canvas, g, settings) {
     focus = null
     const targets = []
     for (const fx of list) {
+      if (fx.crit && motion()) impactTime = 1
+      if (fx.kind === 'debris' && motion())
+        magic.cast('shards', vec().set(fx.x * TILE, 0, fx.z * TILE), [], 0)
       if (fx.kind === 'summon') {
         const unit = g.units.find((u) => u.uid === fx.uid)
         if (unit) characters.push(spawn(unit))
@@ -708,7 +723,7 @@ export async function createView(canvas, g, settings) {
     for (const { kind } of list) {
       // Prefer the restorative effect when a moonwell also sends a loot event.
       if (kind === 'loot' && list.some((f) => f.kind === 'heal')) continue
-      magic.cast(kind, origin, targets, (-g.dir * pi) / 2)
+      magic.cast(kind, origin, targets, (-g.dir * pi) / 2, glory(g))
       hall.illuminate(kind, origin)
     }
   }

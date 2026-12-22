@@ -430,6 +430,10 @@ async function play(url, mobile) {
       assert.equal((await save()).dir, protectedRun.dir)
       assert.equal((await save()).turn, protectedRun.turn)
     } else {
+      await press('#settings')
+      await press('[data-action="toggle-motion"]')
+      await press('.settingsActions [data-action="close"]')
+      await page.waitForFunction(() => !document.body.classList.contains('still'))
       await page.keyboard.press('v')
       await page.locator('#arms').waitFor({ state: 'visible' })
       await page.keyboard.press('2')

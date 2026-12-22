@@ -12,6 +12,7 @@ import {
   retreatBlock,
 } from './roads.js'
 import { discount } from './stories.js'
+import { wonderFloor } from './marvels.js'
 import { seedTerrain } from './alchemy.js'
 import { decorate } from './regions.js'
 import { generate } from './generate.js'
@@ -69,6 +70,7 @@ export function dungeonFloor(g, monsters) {
   if (g.floor === r.on) addErrand(floor, r)
   decorate(floor, g.road.site, seed)
   seedTerrain(floor, seed)
+  wonderFloor(floor, seed, g.floor)
   return floor
 }
 function addErrand(floor, r) {

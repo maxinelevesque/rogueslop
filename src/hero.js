@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { glory } from './marvels.js'
 import { gems } from './legends.js'
 import { dyes } from './saves.js'
 import { houses, slots, worn } from './equipment.js'
@@ -433,6 +434,11 @@ export function heroModel({ role, dye }, run) {
           block(cloak, s * (6 + n * 1.2), -5 + n * 1.44, 3.6, 1.6, 5, 1.2, tint, -s * 0.62)
       }
     }
+    if (glory(run) >= 50)
+      for (const s of [-1, 1])
+        for (let i = 0; i < glory(run) / 15; i++) {
+          block(torso, s * (6 + i * 1.32), 19 + i * 0.93, 5.5, 1, 4.6, 1.5, i % 2 ? eye : shine, -s * 0.65)
+        }
     if (run.phoenix)
       for (const s of [-1, 1])
         for (let n = 0; n < 6; n++)

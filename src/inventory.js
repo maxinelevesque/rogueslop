@@ -526,6 +526,12 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
       if (!message) return
       const dressing = ['equip', 'offhand', 'third'].includes(cmd)
       if (dressing) view.dress()
+      if (cmd === 'appraise' && g.gear.find((i) => i.id === selected)?.legend != null) {
+        sounds.play('level')
+        modal.classList.remove('revelation')
+        void modal.offsetWidth
+        modal.classList.add('revelation')
+      }
       if (cmd === 'sell' || cmd === 'digest' || dressing) {
         detail = false
         if (dressing) filter = ''
