@@ -7,6 +7,7 @@ import { looks } from './creatures.js'
 import { paintIcon } from './item-art.js'
 import { stainedGlass, shaft, border, cobweb } from './ornaments.js'
 import { sorcery } from './sorcery.js'
+import { followers } from './followers.js'
 import { polishedStone } from './reflections.js'
 import { glory } from './marvels.js'
 import { heroModel } from './hero.js'
@@ -145,7 +146,10 @@ export async function createView(canvas, g, settings) {
   )
   shade.rotation.x = -pi / 2
   shade.position.y = 0.043
+  let party
   function stop() {
+    party?.dispose()
+    party = null
     mode = 'home'
     magic.clear()
     hall?.dispose()
@@ -351,6 +355,7 @@ export async function createView(canvas, g, settings) {
     mode = 'town'
     dress()
     scene.add(shade)
+    party = followers(scene, g, true)
     hall = buildStreets(scene, plan, g.road.site, tex, g)
     travel = movement(p)
     sightlines = { tiles: { ...plan.tiles } }
@@ -408,6 +413,7 @@ export async function createView(canvas, g, settings) {
     mode = 'play'
     dress()
     scene.add(shade)
+    party = followers(scene, g, false)
     hall = buildDungeon(scene, g, tex)
     characters = g.units.map(spawn)
     travel = movement(g)
@@ -465,6 +471,7 @@ export async function createView(canvas, g, settings) {
       camera.position.set(pivot.x, 1.62 + 0.062 * bounce + 0.006 * Math.sin(t * 1.9), pivot.z)
       camera.rotation.x = -0.048 + 0.044 * hit
     }
+    party?.update(t, pivot, y, pose.stride)
     if (motion() && impactTime > 0) {
       impactTime = Math.max(0, impactTime - dt * 3.4)
       camera.translateZ(-0.29 * Math.sin(Math.PI * impactTime))

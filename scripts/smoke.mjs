@@ -310,6 +310,10 @@ async function play(url, mobile) {
       const label = await page.locator('.village .roadLabel').boundingBox()
       assert.ok(back.y + back.height <= label.y, 'Town heading overlaps the return button')
     }
+    await press('#town [data-action="talk-1"]')
+    await press('#modal [data-action="herald"]')
+    await page.locator('.herald').waitFor()
+    await press('#modal .exit')
     await press('#town [data-action="talk-2"]')
     await checkPortraits(page, '#modal .speaker .townFace', 1)
     await press('[data-action="contract-0"]')

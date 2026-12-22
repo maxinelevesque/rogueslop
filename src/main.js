@@ -1,3 +1,4 @@
+import { civil, inherit } from './society.js'
 import { pledge, gods, instruction } from './gods.js'
 import { atLandmark, invokeLabel, terrainHint } from './regions.js'
 import { place, region, roads, townState, contract } from './roads.js'
@@ -317,6 +318,7 @@ function show(which, notice) {
   let title, content
   const head = screen === 'home' || g.status === 'play'
   if (
+    which === 'herald' ||
     which === 'workshop' ||
     which.startsWith('pledge-') ||
     which.startsWith('talk-') ||
@@ -703,7 +705,12 @@ $('#identity').addEventListener('submit', (e) => {
   if (screen !== 'create') return
   sounds.play('descend')
   $('#heroName').blur()
-  launch(newCampaign(undefined, { ...draft, name: $('#heroName').value }, book.chronicle.grave))
+  launch(
+    inherit(
+      newCampaign(undefined, { ...draft, name: $('#heroName').value }, book.chronicle.grave),
+      book.chronicle.world,
+    ),
+  )
 })
 function streetStep(action) {
   const p = street(g),
@@ -768,6 +775,17 @@ function input(action, uid) {
         return i < 0 ? approach(3) : input(plan.stops[i].action)
       }
       if (streetStep(action)) return
+    }
+    if (action === 'herald') return show('herald')
+    if (cmd === 'civic' && panel === 'herald') {
+      const msg = civil(g, param, Number(action.split('-')[2]))
+      if (msg) {
+        log(g, msg, 'gold')
+        save()
+        view.village(plan, street(g))
+        show('herald')
+      }
+      return
     }
     if (action === 'gate') return townState(g).deep > 1 ? show('lift-list') : input('enter-1')
     if (action === 'walk' || action === 'town' || action === 'roads' || cmd === 'inspect') {

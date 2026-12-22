@@ -209,6 +209,7 @@ export function quest(g, i) {
 export function contract(g, i) {
   if (!g.inTown || g.status !== 'play' || ![0, 1].includes(i)) return
   const s = townState(g)
+  if (s.missing && i === 0) return
   if (s.contracts[i] === 'new') {
     s.contracts[i] = 'active'
     return 'Quest accepted. Check your journal for directions.'

@@ -87,6 +87,8 @@ export function fieldPanel(g) {
     domain = domains[g.road?.site]
   const boss = g.road && g.units.find((u) => u.boss && u.awake)
   return `<div class="fieldPanel">${ground}
+    ${g.companion ? '<div class="gold">Companion · ' + g.companion.name + ' · ' + g.companion.hp + '/24 HP</div>' : ''}
+    ${g.rooms[0].ghost && !g.rooms[0].ghost.released ? '<small>Restless ghost · Search beside the spirit to release it.</small>' : ''}
     ${wonderHere(g) ? '<section class="domainNote"><b>' + wonderHere(g)[0] + '</b> · ' + wonderHere(g)[2] + btn('marvel', roomAt(g).claimed ? 'Settled' : wonderHere(g)[1], !!roomAt(g).claimed) + '</section>' : ''}
     ${seal ? btn('invoke', invokeLabel(g, seal) + ' · 1 turn') : ''}
     ${boss ? '<div class="gold">' + region(g).guardian + ' · ' + guardians[g.road.site][2] + '</div>' : ''}

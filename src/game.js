@@ -28,6 +28,7 @@ import { adventurer, classes } from './saves.js'
 import { provision, stats, award, describe, lootDice, worn } from './equipment.js'
 import { bestiary, flying, inBlast, breathLine } from './bestiary.js'
 import { wands, traps, weaponType } from './catalog.js'
+import { report, meetRival, killer, crewTurn, haunt, villageLife } from './society.js'
 import { prayer, judge } from './gods.js'
 import { wonders, marvel, spread } from './marvels.js'
 import { material, terrainTick, react, fieldTrick, collateral, brawl, lay } from './alchemy.js'
@@ -158,7 +159,11 @@ export function continueCampaign(g) {
 }
 export function townAction(g, action, n) {
   if (!g.road || !g.inTown || g.status !== 'play') return false
-  if (action === 'travel') return changeTown(g, n, makeFloor)
+  if (action === 'travel') {
+    if (!changeTown(g, n, makeFloor)) return false
+    villageLife(g)
+    return true
+  }
   if (action === 'retire') return retire(g, log)
   if (action !== 'enter' || !startVisit(g, n)) return false
   // When emerging from the north arch, face back towards the square.
@@ -191,6 +196,7 @@ function makeFloor(g) {
     registerFloor(g)
   }
   leaveBones(g)
+  if (g.road) meetRival(g)
   g.rust = 0
   reveal(g)
   if (g.road) {
@@ -232,6 +238,7 @@ export function log(g, text, tone = 'plain') {
   if (g.messages.length > 40) g.messages.shift()
 }
 export function nameOf(u) {
+  if (u.rival) return u.rival + ' · Rank ' + u.promotions
   if (u.avenger) return 'Hand of ' + u.avenger
   if (u.collector) return 'The Auditor'
   if (u.echo) return 'Your reflection'
@@ -316,6 +323,13 @@ function hurt(g, u, damage, fx, crit = false) {
   log(g, nameOf(u) + ' slain! +' + xp + ' XP', 'gold')
   fx.push({ kind: 'kill', uid: u.uid, x: u.x, z: u.z })
   if (g.road) {
+    if (u.rival) {
+      g.gold += 45
+      g.avenged = u.rival
+      report(g, u.rival + ' defeated. A 45 gold bounty paid.')
+    }
+    if (u.collector) report(g, 'Auditor slain. Debt inexplicably remains.')
+    if (u.boss) report(g, nameOf(u) + ' defeated by ' + g.hero.name + '.')
     earnedName(g, region(g).dungeon, log)
     progress(g, 'kills')
     if (u.elite) progress(g, 'elites')
@@ -637,7 +651,10 @@ function takeDamage(g, damage, fx, attacker) {
     'hurt',
   )
   fx.push({ kind: 'ouch', uid: attacker?.uid, amount: damage, x: attacker?.x, z: attacker?.z })
-  if (!g.hp) g.status = 'dead'
+  if (!g.hp) {
+    g.status = 'dead'
+    killer(g, attacker)
+  }
 }
 
 function triggerRune(g, actor, fx) {
@@ -910,6 +927,7 @@ export function act(g, action, uid) {
   }
   if (action === 'lift' && g.road) {
     if (!callLift(g)) return fail(retreatBlock(g))
+    villageLife(g)
     log(g, 'You return to ' + region(g).town + '.', 'gold')
     return [{ kind: 'town' }]
   }
@@ -1152,12 +1170,20 @@ export function act(g, action, uid) {
   if (g.status !== 'play') return fx
   survivalTurn(g, fx)
   groundTurn(g, fx, log, takeDamage)
+  if (g.road && g.hp) {
+    if (g.companion) crewTurn(g, { fx, hurt, stats, log })
+    haunt(g, action, fx, log)
+  }
   if (g.faith) judge(g, action, previous, { log, fx, summon })
   if (g.hp) spread(g, fx, log, summon)
   if (g.road && g.hp) terrainTick(g, elements(fx))
   if (g.status !== 'play') return fx
   if (g.returning && !distance(g, g.gate)) {
     ascend(g, monsters, fx, log)
+    if (g.inTown && g.road) {
+      report(g, g.hero.name + ' delivers the ' + region(g).relic + '.')
+      villageLife(g)
+    }
     reveal(g)
     return fx
   }
