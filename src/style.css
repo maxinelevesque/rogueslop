@@ -1854,3 +1854,10 @@ body:not(.still) .fanfare{animation:procession 2.1s both}
 @keyframes procession{0%,100%{opacity:0;clip-path:inset(0 50%)}15%,79%{opacity:1;clip-path:inset(0)}}
 body:not(.still) .revelation .itemName{animation:revealGold 1.5s ease-out}
 @keyframes revealGold{0%{filter:brightness(4);box-shadow:0 0 70px #ffcc34;transform:scale(.8)}45%{filter:brightness(1.5);transform:scale(1.02)}}
+
+.pantheon{background:linear-gradient(135deg,#3b2851,#191229);border:1px solid #b68d56;text-align:left;padding:.55rem .75rem;color:var(--cream)}
+.pantheon summary{cursor:pointer;color:var(--gold);padding:.6rem 0}
+.pantheon article{border-top:1px solid #865f77;padding:.7rem 0}
+.pantheon p{font:1.25rem/1.13 VT;color:#e6cff9}
+.pantheon svg{float:left;width:42px;height:42px;margin-right:.6rem;image-rendering:pixelated}
+.pantheon .tab{width:100%;min-height:48px;clear:both;white-space:normal}
