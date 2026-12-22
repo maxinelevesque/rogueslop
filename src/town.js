@@ -13,6 +13,7 @@ import {
   quest,
   retireValue,
 } from './roads.js'
+import { auction } from './legends.js'
 import { workshop } from './workshop.js'
 import { stories, tale, crossing, standing } from './stories.js'
 import { market, stock, commission, localPrice } from './campaign.js'
@@ -229,6 +230,8 @@ export function townPanel(g, which, notice = '') {
           ? '<p>“' +
             (s.secured ? stories[site].dawn : r.greeting) +
             '”</p>' +
+            (g.debt ? b('repay', 'Clear debt · 11,000g', 'tab', g.gold < 11000) : '') +
+            auction(g, b) +
             stock(g)
               .map((k) => wares(g, k))
               .join('') +

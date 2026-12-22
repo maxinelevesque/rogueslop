@@ -1,7 +1,12 @@
 import { random } from './generate.js'
 import { labels, effects, families, wands, findType } from './catalog.js'
 export { labels, effects }
-export const wornAt = (g, i) => (i.slot === 'ring' && g.worn.leftRing === i.id ? 'leftRing' : i.slot)
+export const wornAt = (g, i) =>
+  g.worn.thirdRing === i.id
+    ? 'thirdRing'
+    : i.slot === 'ring' && g.worn.leftRing === i.id
+      ? 'leftRing'
+      : i.slot
 export const wearing = (g, i) => g.worn[wornAt(g, i)] === i.id
 export const hasRing = (g, power) => g.gear.some((i) => i.ringPower === power && wearing(g, i))
 export const trueSight = (g) =>
@@ -33,6 +38,8 @@ export const foodRate = (g) => {
     (g.road ? 90 : 100) +
     (g.worn.ring ? ring : 0) +
     (g.worn.leftRing ? ring : 0) +
+    (g.worn.thirdRing ? ring : 0) +
+    g.gear.filter((i) => bound(i) && i.age >= 40 && wearing(g, i)).length * 25 +
     curses * 50
   return hasRing(g, 'sustain') ? Math.ceil(rate / 2) : rate
 }

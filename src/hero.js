@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { gems } from './legends.js'
 import { dyes } from './saves.js'
 import { houses, slots, worn } from './equipment.js'
 
@@ -410,6 +411,42 @@ export function heroModel({ role, dye }, run) {
       )
       block(head, -i * 0.44, 12.4 + Math.sin(i * 0.49) * 2, i * 1.25, 2, 0.8, 1.8, cloth)
     }
+  }
+  if (run) {
+    let i = 0
+    for (const piece of run.gear.filter((p) => Object.values(run.worn).includes(p.id))) {
+      for (const gem of piece.stones || []) {
+        const x = ((i % 5) - 2) * 2.15,
+          y = -1.4 - 2.35 * Math.floor(i++ / 5)
+        block(cloak, x, y, 5, 1.65, 1.65, 1.1, bronze, 0.785)
+        block(cloak, x, y, 5.62, 1.25, 1.25, 0.71, gems[gem][3], 0.785)
+      }
+      if (piece.legend == null || piece.fake) continue
+      const tint = ['#ff563d', '#ffbb4d', '#baeb79', '#ffe59c', '#a5c2ff', '#22edff', '#ff7559', '#e4a1ff'][
+        piece.legend
+      ]
+      for (const s of [-1, 1]) {
+        const height = 2 + (piece.legend % 4)
+        block(head, s * 5.6, 6, 1.6, 1.5, height, 1.7, gold, -s * 0.34)
+        block(head, s * 6.3, 6 + height * 0.5, 1.6, 1.8, 1.8, 1.9, tint, 0.785)
+        for (let n = 0; n <= piece.legend % 4; n++)
+          block(cloak, s * (6 + n * 1.2), -5 + n * 1.44, 3.6, 1.6, 5, 1.2, tint, -s * 0.62)
+      }
+    }
+    if (run.phoenix)
+      for (const s of [-1, 1])
+        for (let n = 0; n < 6; n++)
+          block(
+            torso,
+            s * (8 + n * 1.6),
+            14 + n * 1.45,
+            4,
+            2,
+            9 - n * 0.6,
+            1.7,
+            n % 2 ? '#ff7022' : shine,
+            -s * 0.45,
+          )
   }
   for (const [part, geos] of parts) {
     part.add(new T.Mesh(mergeGeometries(geos), material))

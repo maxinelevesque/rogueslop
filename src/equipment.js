@@ -1,5 +1,6 @@
 // Permanent gains (including old saves) stay on the hero. Equipment is always
 // calculated from the items currently worn, never added to the saved base twice.
+import { gems, duet, legendOf, legends, appraisal } from './legends.js'
 import { artifacts, paths, pacts } from './workshop.js'
 import { regionSeed, rank } from './roads.js'
 import { random } from './generate.js'
@@ -153,7 +154,17 @@ export function describe(item) {
   for (const mod of item.mods) stats[mod] = affixes[mod][1]
   const prefix = item.mods.length ? affixes[item.mods[0]][0] + ' ' : ''
   const rune = item.ringPower && item.seal !== 'unknown' ? ' of ' + ringPowers[item.ringPower][0] : ''
-  const name = prefix + base + rune + (item.rank ? ' +' + item.rank : '')
+  for (const j of item.stones || []) {
+    const [, attr, n] = gems[j]
+    stats[attr] = (stats[attr] || 0) + n
+  }
+  for (const [attr, n] of Object.entries(duet(item).bonus || {})) stats[attr] = (stats[attr] || 0) + n
+  if (item.seal === 'cursed' && item.age >= 40) stats.power = (stats.power || 0) + 2
+  const name =
+    (item.fake ? 'Counterfeit ' : '') +
+    (item.history?.name ? item.history.name + ' · ' : '') +
+    (legends[item.legend]?.[0] || prefix + base + rune) +
+    (item.rank ? ' +' + item.rank : '')
   return { name, stats, family, key }
 }
 
@@ -224,8 +235,13 @@ export function stats(g, equipment = g.worn) {
   const pieces = { ember: 0, moon: 0, thorn: 0 }
   const { power, magic, maxHp, maxMp } = g
   Object.assign(result, { power, magic, maxHp, maxMp, pieces })
+  if (g.digested) add(result, g.digested)
   for (const item of g.gear) {
-    if (equipment[item.slot] !== item.id && !(item.slot === 'ring' && equipment.leftRing === item.id))
+    if (
+      equipment.thirdRing !== item.id &&
+      equipment[item.slot] !== item.id &&
+      !(item.slot === 'ring' && equipment.leftRing === item.id)
+    )
       continue
     add(result, describe(item).stats)
     pieces[item.house]++
@@ -269,14 +285,26 @@ export function manage(g, action, id) {
   const item = g.gear.find((i) => i.id === id)
   if (!item) return
   const equipped = wearing(g, item)
-  const slot = action === 'offhand' ? 'leftRing' : wornAt(g, item)
+  const slot = action === 'third' ? 'thirdRing' : action === 'offhand' ? 'leftRing' : wornAt(g, item)
+  if (action === 'third' && (!legendOf(g, 7) || item.slot !== 'ring' || equipped || item.legend === 7))
+    return
+  if (action === 'digest') {
+    if (equipped || item.pinned || item.seal === 'unknown' || !legendOf(g, 1) || g.food > 90) return
+    const { name, key } = describe(item)
+    const pool = (g.digested ??= {})
+    if (pool[key] >= 4) return 'Already absorbed four points of this attribute.'
+    pool[key] = (pool[key] || 0) + 1
+    g.gear.splice(g.gear.indexOf(item), 1)
+    g.food += 30
+    return 'Devoured ' + name + '. +30 food, +1 ' + attributes[key] + '.'
+  }
   if (action === 'offhand' && (item.slot !== 'ring' || equipped)) return
   const { name } = describe(item)
   if (action === 'appraise') {
     if (!g.lenses || item.seal !== 'unknown') return
     g.lenses--
     item.seal = item.hexed ? 'cursed' : 'safe'
-    return describe(item).name + (bound(item) ? ' is cursed!' : ' is safe.')
+    return appraisal(item) + describe(item).name + (bound(item) ? ' is cursed!' : ' is safe.')
   }
   if (action === 'cleanse') {
     if (!bound(item) || g.gold < 30) return
@@ -301,13 +329,25 @@ export function manage(g, action, id) {
     item.rank++
     return 'Forged ' + describe(item).name + ' for ' + due + ' gold.'
   }
-  if (!['equip', 'offhand'].includes(action) || bound(worn(g, slot))) return
-  if (item.seal === 'unknown') item.seal = item.hexed ? 'cursed' : 'safe'
+  if (g.worn.thirdRing && worn(g, slot)?.legend === 7 && ['equip', 'offhand'].includes(action))
+    return 'Remove the third ring first.'
+  if (!['equip', 'third', 'offhand'].includes(action) || bound(worn(g, slot))) return
+  let notice = ''
+  if (item.seal === 'unknown') {
+    item.seal = item.hexed ? 'cursed' : 'safe'
+    notice = appraisal(item)
+  }
   if (equipped) delete g.worn[slot]
   else g.worn[slot] = id
+  if (legendOf(g, 3) && !g.mortgaged) {
+    g.mortgaged = true
+    g.gold += 10000
+    g.debt = { due: g.turn + 80 }
+    notice += '10,000 gold advanced. Repay 11,000 at the market. '
+  }
   const s = stats(g)
   g.hp = Math.min(g.hp, s.maxHp)
   g.mp = Math.min(g.mp, s.maxMp)
-  if (bound(item)) return name + ' binds to you! Hunger quickens.'
-  return (equipped ? 'Removed ' : 'Equipped ') + name + '.'
+  if (bound(item)) return notice + describe(item).name + ' binds to you! Hunger quickens.'
+  return notice + (equipped ? 'Removed ' : 'Equipped ') + describe(item).name + '.'
 }

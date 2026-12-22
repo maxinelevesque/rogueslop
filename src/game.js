@@ -21,7 +21,8 @@ import {
   retire,
   joinRoad,
 } from './campaign.js'
-import { invoke, groundTurn, landmarkStory } from './regions.js'
+import { legendOf, earnedName, lot, legendTurn, undo, hatch } from './legends.js'
+import { summon, invoke, groundTurn, landmarkStory } from './regions.js'
 import { guardianTurn } from './guardians.js'
 import { adventurer, classes } from './saves.js'
 import { provision, stats, award, describe, lootDice, worn } from './equipment.js'
@@ -182,7 +183,11 @@ function makeFloor(g) {
     light: 0,
   })
   g.deepest = Math.max(g.deepest, g.floor)
-  if (g.road) registerFloor(g)
+  if (g.road) {
+    if (g.floor > 1 && g.floor > townState(g).deep && hatch(g))
+      log(g, 'The egg cracks! An ash phoenix flies beside you.', 'gold')
+    registerFloor(g)
+  }
   leaveBones(g)
   g.rust = 0
   reveal(g)
@@ -225,6 +230,7 @@ export function log(g, text, tone = 'plain') {
   if (g.messages.length > 40) g.messages.shift()
 }
 export function nameOf(u) {
+  if (u.collector) return 'The Auditor'
   if (u.echo) return 'Your reflection'
   return u.boss ? u.title || 'The Last Iris' : (u.elite ? u.elite + ' ' : '') + monsters[u.type].name
 }
@@ -307,6 +313,7 @@ function hurt(g, u, damage, fx, crit = false) {
   log(g, nameOf(u) + ' slain! +' + xp + ' XP', 'gold')
   fx.push({ kind: 'kill', uid: u.uid, x: u.x, z: u.z })
   if (g.road) {
+    earnedName(g, region(g).dungeon, log)
     progress(g, 'kills')
     if (u.elite) progress(g, 'elites')
     if (u.boss) {
@@ -385,7 +392,10 @@ function takeFind(g, item, fx) {
     )
   } else if (item.type === 'coffer' || item.type === 'band') {
     const dice = lootDice(g, item.x, item.z, 84)
-    const gear = award(g, dice, { minTier: 2, slot: item.type === 'band' ? 'ring' : undefined })
+    const gear =
+      g.road && item.type === 'coffer' && lootDice(g, item.x, item.z, 1059)() < 0.25
+        ? lot(g, Math.floor(dice() * 8), award, dice)
+        : award(g, dice, { minTier: 2, slot: item.type === 'band' ? 'ring' : undefined })
     gear.seal = 'unknown'
     gear.hexed = dice() < 1 / 3
     log(g, describe(gear).name + ' may be cursed. Inspect before wearing.', 'violet')
@@ -799,6 +809,7 @@ function enemyTurn(g, fx, noise) {
       g.armorRemainder = guard % 100
       const before = g.hp
       takeDamage(g, dmg - Math.floor(guard / 100), fx, u)
+      if (g.hp && (blast || ranged) && legendOf(g, 4)) takeDamage(g, dmg - Math.floor(guard / 100), fx, u)
       if (!g.hp) return
       if (g.hp < before) {
         if (type === 'snake' || type === 'ant') drainStrength(g, log)
@@ -903,6 +914,13 @@ export function act(g, action, uid) {
     g.dir = (g.dir + (action === 'left' ? 3 : 1)) % 4
     return [{ kind: 'turn' }]
   }
+  if (action === 'rewind') {
+    if (!undo(g)) return fail('No safe step to retrace.')
+    reveal(g)
+    log(g, 'Your footsteps run backwards.', 'ice')
+    return [{ kind: 'rebuild' }]
+  }
+  const previous = { x: g.x, z: g.z, turn: g.turn + 1 }
   const offset = ['forward', 'east', 'back', 'west'].indexOf(action)
   if (offset !== -1) {
     const [a, b] = dirs[(g.dir + offset) % 4]
@@ -1035,6 +1053,7 @@ export function act(g, action, uid) {
     if (bolt) g.mp -= 3
     fx.push({ kind: bolt ? 'cast' : 'swing' })
     attack(g, u, bolt, fx)
+    if (bolt && u.hp > 0 && legendOf(g, 4)) attack(g, u, true, fx)
   } else if (action === 'goldstorm') {
     if (g.gold < 30) return fail('Goldstorm needs 30 gold.')
     const list = g.units.filter((u) => distance(u, g) <= 6 && clear(g, u, g))
@@ -1060,7 +1079,7 @@ export function act(g, action, uid) {
     for (const u of list) {
       if (!g.road || (!u.thaw && !u.frozen)) u.frozen = (g.road ? 2 : 3) + s.freeze
       const cold = g.road ? Math.max(2, Math.floor(s.magic * 0.56)) : s.magic - 5
-      hurt(g, u, Math.max(1, cold - (u.elite === 'Hexproof' ? 3 : 0)), fx)
+      hurt(g, u, (legendOf(g, 4) ? 2 : 1) * Math.max(1, cold - (u.elite === 'Hexproof' ? 3 : 0)), fx)
     }
     log(
       g,
@@ -1112,7 +1131,10 @@ export function act(g, action, uid) {
       'ice',
     )
   } else return fx
+  const moved = fx.some((e) => e.kind === 'step')
+  if (moved && legendOf(g, 5)) g.rooms[0].lastStep = previous
   g.turn++
+  if (g.road && g.hp) legendTurn(g, moved ? previous : null, { ...elements(fx), summon })
   g.floorTurns = (g.floorTurns ?? 0) + 1
   if (!g.chill && !['bolt', 'frost', 'spark', 'exchange'].includes(action))
     g.mp = Math.min(s.maxMp, g.mp + (action === 'wait' ? 3 : 1))
