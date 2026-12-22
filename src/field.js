@@ -1,3 +1,4 @@
+import { wonderHere, glory } from './marvels.js'
 import { legendOf } from './legends.js'
 import { surfaces, material } from './alchemy.js'
 import { domains, atLandmark, invokeLabel, landmarkStory } from './regions.js'
@@ -85,6 +86,7 @@ export function fieldPanel(g) {
     domain = domains[g.road?.site]
   const boss = g.road && g.units.find((u) => u.boss && u.awake)
   return `<div class="fieldPanel">${ground}
+    ${wonderHere(g) ? '<section class="domainNote"><b>' + wonderHere(g)[0] + '</b> · ' + wonderHere(g)[2] + btn('marvel', roomAt(g).claimed ? 'Settled' : wonderHere(g)[1], !!roomAt(g).claimed) + '</section>' : ''}
     ${seal ? btn('invoke', invokeLabel(g, seal) + ' · 1 turn') : ''}
     ${boss ? '<div class="gold">' + region(g).guardian + ' · ' + guardians[g.road.site][2] + '</div>' : ''}
     ${danger ? '<div class="gold">' + danger + '</div>' : ''}
@@ -99,6 +101,7 @@ export function fieldPanel(g) {
     <small>${foe ? 'Aimed at ' + (g.visions ? '???' : nameOf(foe)) + ' · ' + foe.hp + ' HP' : 'Face an enemy to shoot or zap.'} Each action takes a turn.</small>
     ${g.road ? `<div class="fieldGrid">${btn('lift', 'Return to town', !!retreatBlock(g))}${btn('journal', 'Quests')}</div><small>${retreatBlock(g) || 'Return to ' + region(g).town + '. The lift remembers this tile.'}</small>` : ''}
     ${legendOf(g, 5) ? btn('rewind', 'Retrace step · Free', g.rooms[0].revised || g.rooms[0].lastStep?.turn !== g.turn) : ''}
+    ${g.road ? '<section class="divinity">Apotheosis · ' + glory(g) + ' / 100<meter min="0" max="100" value="' + glory(g) + '"></meter><small>Seals, relics, paths, artifacts and oaths transform your aura.</small></section>' : ''}
     ${rods}
     ${g.road ? `<details class="domainNote"><summary>Alchemy · ${surfaces[material(g, g)]?.[0] || 'Terrain'}</summary><small>Face a cask or creature to kick it. Ignite oil and gas up to four tiles ahead. Frost freezes floods. Lightning travels through water.</small><div class="fieldGrid">${btn('kick', 'Kick / break')}${btn('pour', 'Pour oil ×' + g.oil, !g.oil)}${btn('spark', 'Spark · 2 MP', g.mp < 2)}${btn('exchange', 'Exchange · 4 MP', g.mp < 4)}</div></details>` : ''}
     <div class="fieldGrid">${btn('supplies', 'Supplies')}${btn('bestiary', 'Bestiary')}</div>

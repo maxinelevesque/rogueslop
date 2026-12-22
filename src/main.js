@@ -55,6 +55,7 @@ const roleOf = (hero) => classes.find((c) => c.name === hero.role)
 const options = {
   sound: true,
   music: false,
+  splendor: true,
   autoHide: true,
   size: 'auto',
   thirdPerson: true,
@@ -471,6 +472,7 @@ function show(which, notice) {
         ['thirdPerson', 'Third-person camera'],
         ['sound', 'Sound effects'],
         ['music', 'Dungeon music'],
+        ['splendor', 'Reflections & dense particles'],
         ['motion', 'Motion effects'],
         ['autoHide', 'Fade titles and messages'],
       ]
@@ -537,7 +539,23 @@ function flash(color) {
   layer.style.background = 'radial-gradient(transparent 22%,' + color + ')'
   layer.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 390, fill: 'forwards' })
 }
+function fanfare(caption, title) {
+  const banner = document.createElement('aside')
+  banner.className = 'fanfare'
+  const label = document.createElement('small')
+  label.textContent = '✦ ' + caption + ' ✦'
+  banner.append(label, document.createTextNode(title))
+  document.querySelector('.fanfare')?.remove()
+  $('#game').append(banner)
+  setTimeout(() => banner.remove(), options.motion ? 2100 : 1350)
+}
 function animate(list) {
+  const boss = g.units.find((u) => u.boss && u.awake)
+  if (boss && !boss.announced && g.road) {
+    boss.announced = true
+    fanfare('Guardian of ' + region(g).relic, region(g).guardian)
+  } else if (list.some((e) => e.kind === 'descend') && g.road)
+    fanfare(g.returning ? 'Ascent' : 'Descent', region(g).dungeon + ' · ' + g.floor)
   view.effects(list)
   for (const e of list) {
     sounds.play(e.kind, e)

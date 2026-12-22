@@ -127,7 +127,40 @@ export function sorcery(scene, tex) {
       })
     }
   }
-  function cast(kind, center, targets, yaw) {
+  function cast(kind, center, targets, yaw, rank = 0) {
+    if (kind === 'shards') {
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.4,
+          r = 0.5 + rand() * 1.56
+        mesh(spike, i % 2 ? 0xffb630 : 0xff6d4a, center, 0.72, (o, k) => {
+          o.position.set(
+            center.x + Math.cos(a) * r * k,
+            0.12 + 6 * k * (1 - k),
+            center.z + Math.sin(a) * r * k,
+          )
+          o.rotation.set(a + k * 6, a, k * 4)
+          o.scale.setScalar(0.18 * (1 - k))
+          o.material.opacity = 1 - k
+        })
+      }
+    }
+    if (['cast', 'frost', 'goldstorm', 'phase'].includes(kind)) {
+      for (let i = 0; i < 2 + Math.floor(rank / 35); i++) {
+        mesh(
+          disk,
+          i % 2 ? 0xffc258 : 0x72eaff,
+          center,
+          0.7,
+          (o, k) => {
+            o.rotation.y = (i % 2 ? -1 : 1) * k * 3
+            o.position.y = 0.08 + i * 0.21 + k * 0.34
+            o.scale.setScalar((3.7 + i) * Math.sin(k * 2.9))
+            o.material.opacity = 0.56 * (1 - k)
+          },
+          tex.seal,
+        )
+      }
+    }
     const ground = at(center, 0, 0.077, 0)
     const hand = at(center, -0.61 * Math.cos(yaw), 1.15, 0.61 * Math.sin(yaw))
     if (kind === 'cast' && targets.length) lightning(hand, targets[0])

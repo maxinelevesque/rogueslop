@@ -1845,3 +1845,12 @@ dialog:has(#atlas) .legend {
   color: #ffe69e;
   vertical-align: text-bottom;
 }
+
+.divinity{color:var(--gold);padding:.7rem .3rem}
+.divinity meter{width:100%;height:1.2rem;display:block;accent-color:var(--gold)}
+.fanfare{position:absolute;pointer-events:none;top:25%;left:50%;transform:translateX(-50%);width:min(100%,41rem);background:linear-gradient(90deg,transparent,#15081df0 17% 83%,transparent);border-block:2px solid #ffc960;color:#fff5c2;text-shadow:var(--shadow);font:clamp(1.7rem,5vw,3.3rem)/1.13 Jacquard;text-align:center;padding:.6rem .8rem;z-index:4}
+.fanfare small{color:#ffd574;font:1.16rem VT;letter-spacing:.06em;display:block}
+body:not(.still) .fanfare{animation:procession 2.1s both}
+@keyframes procession{0%,100%{opacity:0;clip-path:inset(0 50%)}15%,79%{opacity:1;clip-path:inset(0)}}
+body:not(.still) .revelation .itemName{animation:revealGold 1.5s ease-out}
+@keyframes revealGold{0%{filter:brightness(4);box-shadow:0 0 70px #ffcc34;transform:scale(.8)}45%{filter:brightness(1.5);transform:scale(1.02)}}

@@ -1,3 +1,4 @@
+import { cathedral } from './cathedral.js'
 import { terrainView } from './terrain-view.js'
 import { buildLandmarks } from './landmarks.js'
 import { theme, regionSeed } from './roads.js'
@@ -28,6 +29,7 @@ function masonry(tex, floor) {
   return new T.ShaderMaterial({
     uniforms: {
       depth: { value: floor },
+      linearPass: { value: 0 },
       traveler: { value: new T.Vector2() },
       sight: { value: 1000 },
       hero: { value: new T.Vector3(0, -1, 0) },
@@ -69,7 +71,7 @@ function masonry(tex, floor) {
       uniform sampler2D stone,slab;
       uniform vec4 lights[12];
       uniform vec3 colors[12],theme;
-      uniform float time,depth,sight;
+      uniform float time,depth,sight,linearPass;
       uniform vec2 traveler;
       void main(){
         if (coverage<1.) {
@@ -141,7 +143,7 @@ function masonry(tex, floor) {
         float fog=1.-exp(-.0017*dist*dist);
         color=mix(color,vec3(.054,.042,.16)+theme*.082,fog);
         color=mix(color,vec3(.018,.006,.037),smoothstep(sight*.6,sight+1.,distance(pos.xz,traveler)));
-        gl_FragColor=vec4(color,1.);
+        gl_FragColor=vec4(linearPass>.5?pow(max(color,vec3(0.)),vec3(2.2)):color,1.);
       }`,
   })
 }
@@ -543,13 +545,14 @@ export function buildDungeon(scene, g, tex) {
     const gray = 0.84 + rand() * 0.15
     if (!room && b < 0 && (a * 5 + b * 3) % 4 === 0) pendant(x, z, aura)
     bake(new T.PlaneGeometry(TILE, TILE).rotateX(-pi / 2), x, 0, z, [gray, gray, gray * 1.06], 1, 1, 1)
-    box(x, 7.95, z, TILE, 0.1, TILE, dark, false, 0, true)
+    const height = room && (room.kind === 'entry' || room.kind === 'vault' || room.wonder != null) ? 15 : 8
+    box(x, height - 0.05, z, TILE, 0.1, TILE, dark, false, 0, true)
     for (const [i, [dx, dz]] of dirs.entries()) {
       if (g.tiles[id(a + dx, b + dz)]) continue
       const px = x + dx * (TILE / 2 + 0.13),
         pz = z + dz * (TILE / 2 + 0.13)
       const ang = dx ? pi / 2 : 0
-      box(px, 4, pz, TILE + 0.01, 8, 0.26, rock, false, ang, true)
+      box(px, height / 2, pz, TILE + 0.01, height, 0.26, rock, false, ang, true)
       for (const [y, h, w, c] of [
         [0.22, 0.44, 0.56, dark],
         [0.5, 0.1, 0.64, edge],
@@ -737,6 +740,7 @@ export function buildDungeon(scene, g, tex) {
     const fire = glow(x, 0.21, z, 2.64, 0xff2411, 0.48)
     runes.push({ trap, mark, warning, fire })
   }
+  const nave = cathedral(g, tex, { add, box, ring, arch, glow, light, panel, prop, gold, dark, edge, aura })
   const showTerrain = terrainView(g, add)
   const showLandmarks = buildLandmarks(g, tex, { add, panel, glow, ring })
   const marks = g.units
@@ -827,7 +831,8 @@ export function buildDungeon(scene, g, tex) {
     pickups,
     addPickup,
     burn,
-    update(t, cam, player) {
+    update(t, cam, player, linear = false) {
+      stone.uniforms.linearPass.value = Number(linear)
       if (player) stone.uniforms.hero.value.copy(player)
       else stone.uniforms.hero.value.y = -1
       for (const { m, opacity } of fixtures) m.material.opacity = opacity
@@ -837,6 +842,7 @@ export function buildDungeon(scene, g, tex) {
       const range = visionRange(g)
       showLandmarks(t, range)
       showTerrain(t, range)
+      nave(t, player, range)
       u.sight.value = Math.min(range, 100) * TILE
       u.traveler.value.set(g.x * TILE, g.z * TILE)
       u.time.value = t

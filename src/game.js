@@ -28,6 +28,7 @@ import { adventurer, classes } from './saves.js'
 import { provision, stats, award, describe, lootDice, worn } from './equipment.js'
 import { bestiary, flying, inBlast, breathLine } from './bestiary.js'
 import { wands, traps, weaponType } from './catalog.js'
+import { wonders, marvel, spread } from './marvels.js'
 import { material, terrainTick, react, fieldTrick, collateral, brawl, lay } from './alchemy.js'
 import { fire } from './projectiles.js'
 import { search, ascend, startEscape, leaveBones, remember, relocate, drainStrength } from './expedition.js'
@@ -951,6 +952,7 @@ export function act(g, action, uid) {
       if (room?.kind && room.kind !== 'entry' && !g.visited[id(room.x, room.z)]) {
         g.visited[id(room.x, room.z)] = true
         if (room.kind === 'crypt') progress(g, 'chapels')
+        if (room.wonder != null) log(g, wonders[room.wonder][0] + '! Check Field actions.', 'gold')
         if (room.landmark) log(g, landmarkStory(room), 'gold')
         log(g, chambers[room.kind].name + ' discovered.', 'violet')
         if (room.den) log(g, 'Sleeping den. Take loot at your peril.', 'gold')
@@ -968,6 +970,10 @@ export function act(g, action, uid) {
       triggerRune(g, g, fx)
       reveal(g)
     }
+  } else if (action === 'marvel' && g.road) {
+    const error = marvel(g, fx, log)
+    if (error) return fail(error)
+    reveal(g)
   } else if (action === 'invoke') {
     const error = invoke(g, fx, log, hurt)
     if (error) return fail(error)
@@ -1141,6 +1147,7 @@ export function act(g, action, uid) {
   if (g.status !== 'play') return fx
   survivalTurn(g, fx)
   groundTurn(g, fx, log, takeDamage)
+  if (g.hp) spread(g, fx, log, summon)
   if (g.road && g.hp) terrainTick(g, elements(fx))
   if (g.status !== 'play') return fx
   if (g.returning && !distance(g, g.gate)) {
