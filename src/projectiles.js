@@ -11,7 +11,7 @@ export const arrowDamage = (g) =>
 
 // Called after the UI or keyboard picks a direction. A failed aim costs
 // neither a turn nor ammunition and never leaks an unidentified effect.
-export function fire(g, action, fx, { targets, hurt, log, clear, distance }, uid) {
+export function fire(g, action, fx, { targets, hurt, log, clear, distance, impact }, uid) {
   const [mode, key] = action.split('-')
   const entry = g.journal[key]
   const weapon = g.gear.find((i) => i.id === Number(key))
@@ -145,4 +145,5 @@ export function fire(g, action, fx, { targets, hurt, log, clear, distance }, uid
       u.frozen = 2
       break
   }
+  impact?.(u, effect)
 }

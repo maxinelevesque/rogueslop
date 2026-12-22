@@ -1,3 +1,4 @@
+import { terrainView } from './terrain-view.js'
 import { buildLandmarks } from './landmarks.js'
 import { theme, regionSeed } from './roads.js'
 import { hues } from './ornaments.js'
@@ -736,6 +737,7 @@ export function buildDungeon(scene, g, tex) {
     const fire = glow(x, 0.21, z, 2.64, 0xff2411, 0.48)
     runes.push({ trap, mark, warning, fire })
   }
+  const showTerrain = terrainView(g, add)
   const showLandmarks = buildLandmarks(g, tex, { add, panel, glow, ring })
   const marks = g.units
     .filter((u) => u.boss || ['seer', 'dragon'].includes(u.type))
@@ -834,6 +836,7 @@ export function buildDungeon(scene, g, tex) {
       const u = stone.uniforms
       const range = visionRange(g)
       showLandmarks(t, range)
+      showTerrain(t, range)
       u.sight.value = Math.min(range, 100) * TILE
       u.traveler.value.set(g.x * TILE, g.z * TILE)
       u.time.value = t
@@ -910,6 +913,7 @@ export function buildDungeon(scene, g, tex) {
       stone.dispose()
       for (const mesh of meshes) {
         scene.remove(mesh)
+        if (mesh.isInstancedMesh) mesh.dispose()
         if (!mesh.isSprite) mesh.geometry.dispose()
         if (mesh.material !== stone) mesh.material.dispose()
       }

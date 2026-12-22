@@ -27,6 +27,7 @@ import { adventurer, classes } from './saves.js'
 import { provision, stats, award, describe, lootDice, worn } from './equipment.js'
 import { bestiary, flying, inBlast, breathLine } from './bestiary.js'
 import { wands, traps, weaponType } from './catalog.js'
+import { material, terrainTick, react, fieldTrick, collateral, brawl, lay } from './alchemy.js'
 import { fire } from './projectiles.js'
 import { search, ascend, startEscape, leaveBones, remember, relocate, drainStrength } from './expedition.js'
 import { generate, chambers, id, roomAt } from './generate.js'
@@ -667,6 +668,9 @@ function triggerRune(g, actor, fx) {
   if (!damage) log(g, 'Your boots dispel the rune!', 'ice')
   takeDamage(g, damage, fx)
 }
+function elements(fx) {
+  return { hurt, damage: takeDamage, log, fx, inBlast }
+}
 function enemyTurn(g, fx, noise) {
   let s = stats(g)
   // Build a distance field once for all pursuing monsters.
@@ -705,6 +709,7 @@ function enemyTurn(g, fx, noise) {
   }
   if (g.haste) return
   for (const u of [...g.units]) {
+    if (u.hp <= 0) continue
     const type = u.cancelled ? 'plain' : u.type
     if (u.burning) {
       u.burning--
@@ -720,6 +725,7 @@ function enemyTurn(g, fx, noise) {
       if (g.road && !u.frozen) u.thaw = 2
       continue
     }
+    if (g.road && brawl(g, u, elements(fx))) continue
     if (u.slow && u.slow-- % 2 === 0) continue
     const dist = distance(g, u)
     if (!u.awake) {
@@ -752,6 +758,9 @@ function enemyTurn(g, fx, noise) {
     const blast = u.mark
     if (blast) {
       delete u.mark
+      if (g.road) collateral(g, u, blast, elements(fx))
+      if (!g.hp) return
+      if (u.hp <= 0) continue
       if (!inBlast(blast, g)) {
         log(g, blast.rite ? 'Dodged ' + blast.rite + '!' : 'Fire scorches empty stone.', 'ice')
         continue
@@ -910,6 +919,16 @@ export function act(g, action, uid) {
       g.x = x
       g.z = z
       fx.push({ kind: 'step' })
+      if (
+        material(g, g) === 'ice' &&
+        g.tiles[id(x + a, z + b)] &&
+        !g.units.some((v) => v.x === x + a && v.z === z + b) &&
+        ![...g.traps, ...g.loot, g.gate].some((v) => v.x === x && v.z === z)
+      ) {
+        g.x += a
+        g.z += b
+        log(g, 'You slide across the ice.', 'ice')
+      }
       const room = roomAt(g)
       if (room?.kind && room.kind !== 'entry' && !g.visited[id(room.x, room.z)]) {
         g.visited[id(room.x, room.z)] = true
@@ -921,6 +940,13 @@ export function act(g, action, uid) {
       }
       collect(g, fx)
       if (hasRing(g, 'watch')) search(g, fx, log, { passive: true })
+      triggerRune(g, g, fx)
+      reveal(g)
+    }
+  } else if (g.road && ['pour', 'kick', 'spark', 'exchange'].includes(action)) {
+    const error = fieldTrick(g, action, elements(fx))
+    if (error) return fail(error)
+    if (action === 'exchange') {
       triggerRune(g, g, fx)
       reveal(g)
     }
@@ -937,7 +963,26 @@ export function act(g, action, uid) {
     log(g, 'Lantern lit for 30 turns.', 'gold')
     fx.push({ kind: 'loot' })
   } else if (action === 'shoot' || /^(throw|zap|hurl)-/.test(action)) {
-    const error = fire(g, action, fx, { targets, hurt, log, clear, distance }, uid)
+    const error = fire(
+      g,
+      action,
+      fx,
+      {
+        targets,
+        hurt,
+        log,
+        clear,
+        distance,
+        impact: (p, k) => {
+          if (!g.road) return
+          if (k === 'venom') lay(g, p, 'gas', 5)
+          if (k === 'nectar') lay(g, p, 'water')
+          if (['lightning', 'fire', 'frostRay'].includes(k))
+            react(g, p, k === 'frostRay' ? 'ice' : k, elements(fx))
+        },
+      },
+      uid,
+    )
     if (error) return fail(error)
   } else if (action.startsWith('leave-')) {
     const gear = g.gear.find((i) => i.id === Number(action.slice(6)))
@@ -1001,7 +1046,15 @@ export function act(g, action, uid) {
   } else if (action === 'frost') {
     if (g.mp < 5) return fail('Need 5 mana. Wait to recharge.')
     const list = g.units.filter((u) => distance(u, g) <= 3.5 && clear(g, u, g))
-    if (!list.length) return fail('No enemies in frost range.')
+    const pools = Object.entries(g.rooms[0].ground || {})
+      .filter(([, v]) => v.kind === 'water')
+      .map(([k]) => {
+        const [x, z] = k.split(',').map(Number)
+        return { x, z }
+      })
+      .filter((p) => distance(g, p) <= 3.5 && clear(g, g, p))
+    if (!list.length && !pools.length) return fail('No enemies or floods in frost range.')
+    for (const p of pools) react(g, p, 'ice', elements(fx))
     g.mp -= 5
     fx.push({ kind: 'frost' })
     for (const u of list) {
@@ -1033,6 +1086,7 @@ export function act(g, action, uid) {
       if (!near.length) return fail('No enemies in blast range.')
       fx.push({ kind: 'bomb' })
       for (const u of near) hurt(g, u, 12, fx)
+      for (const u of near) react(g, u, 'fire', elements(fx))
     }
     g.supplies[action]--
   } else if (action === 'potion') {
@@ -1060,11 +1114,12 @@ export function act(g, action, uid) {
   } else return fx
   g.turn++
   g.floorTurns = (g.floorTurns ?? 0) + 1
-  if (!g.chill && !['bolt', 'frost'].includes(action))
+  if (!g.chill && !['bolt', 'frost', 'spark', 'exchange'].includes(action))
     g.mp = Math.min(s.maxMp, g.mp + (action === 'wait' ? 3 : 1))
   if (g.status !== 'play') return fx
   survivalTurn(g, fx)
   groundTurn(g, fx, log, takeDamage)
+  if (g.road && g.hp) terrainTick(g, elements(fx))
   if (g.status !== 'play') return fx
   if (g.returning && !distance(g, g.gate)) {
     ascend(g, monsters, fx, log)

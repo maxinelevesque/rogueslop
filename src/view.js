@@ -673,7 +673,8 @@ export async function createView(canvas, g, settings) {
         const unit = g.units.find((u) => u.uid === fx.uid)
         if (unit) characters.push(spawn(unit))
       }
-      if (fx.kind === 'phase' && motion()) burst(vec().set(fx.x * TILE, 1.8, fx.z * TILE), 0xff9933, true)
+      if (['phase', 'debris'].includes(fx.kind) && motion())
+        burst(vec().set(fx.x * TILE, 1.8, fx.z * TILE), 0xff9933, true)
       const c = characters.find((o) => o.unit.uid === fx.uid)
       if (fx.kind === 'turn' || fx.kind === 'step') travel.push(g)
       if (fx.kind === 'swing') swing = 1
