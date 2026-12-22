@@ -1,3 +1,4 @@
+import { pledge, gods, instruction } from './gods.js'
 import { atLandmark, invokeLabel, terrainHint } from './regions.js'
 import { place, region, roads, townState, contract } from './roads.js'
 import { craft, pacts } from './workshop.js'
@@ -550,6 +551,8 @@ function fanfare(caption, title) {
   setTimeout(() => banner.remove(), options.motion ? 2100 : 1350)
 }
 function animate(list) {
+  if (g.faith && g.faith.deadline - g.turn === 8)
+    fanfare('Eight turns remain', g.faith.heretic ? 'Vengeance' : instruction(g))
   const boss = g.units.find((u) => u.boss && u.awake)
   if (boss && !boss.announced && g.road) {
     boss.announced = true
@@ -892,6 +895,17 @@ function input(action, uid) {
       show('')
       sounds.play('level')
       save()
+    }
+    return
+  }
+  if (panel === 'field' && action.startsWith('faith-')) {
+    const n = Number(action.split('-')[1])
+    if (pledge(g, n)) {
+      log(g, gods[n][0] + ' · ' + instruction(g), 'gold')
+      save()
+      show('')
+      fanfare('A covenant sealed', gods[n][0])
+      sounds.play('level')
     }
     return
   }

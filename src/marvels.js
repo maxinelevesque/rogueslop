@@ -74,6 +74,7 @@ export const glory = (g) =>
           Object.keys(g.paths || {}).length * 6 +
           Math.min(20, g.road.towns.reduce((n, s) => n + (s.seals || 0), 0) * 2) +
           (g.artifacts?.length || 0) * 4 +
+          Math.min(10, g.faith?.answered || 0) +
           Number(g.pact != null) * 8,
       )
     : 0

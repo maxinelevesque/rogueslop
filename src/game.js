@@ -28,6 +28,7 @@ import { adventurer, classes } from './saves.js'
 import { provision, stats, award, describe, lootDice, worn } from './equipment.js'
 import { bestiary, flying, inBlast, breathLine } from './bestiary.js'
 import { wands, traps, weaponType } from './catalog.js'
+import { prayer, judge } from './gods.js'
 import { wonders, marvel, spread } from './marvels.js'
 import { material, terrainTick, react, fieldTrick, collateral, brawl, lay } from './alchemy.js'
 import { fire } from './projectiles.js'
@@ -231,6 +232,7 @@ export function log(g, text, tone = 'plain') {
   if (g.messages.length > 40) g.messages.shift()
 }
 export function nameOf(u) {
+  if (u.avenger) return 'Hand of ' + u.avenger
   if (u.collector) return 'The Auditor'
   if (u.echo) return 'Your reflection'
   return u.boss ? u.title || 'The Last Iris' : (u.elite ? u.elite + ' ' : '') + monsters[u.type].name
@@ -970,6 +972,9 @@ export function act(g, action, uid) {
       triggerRune(g, g, fx)
       reveal(g)
     }
+  } else if (['miracle', 'offer', 'abjure'].includes(action) && g.road) {
+    const error = prayer(g, action, { ...elements(fx), stats })
+    if (error) return fail(error)
   } else if (action === 'marvel' && g.road) {
     const error = marvel(g, fx, log)
     if (error) return fail(error)
@@ -1147,6 +1152,7 @@ export function act(g, action, uid) {
   if (g.status !== 'play') return fx
   survivalTurn(g, fx)
   groundTurn(g, fx, log, takeDamage)
+  if (g.faith) judge(g, action, previous, { log, fx, summon })
   if (g.hp) spread(g, fx, log, summon)
   if (g.road && g.hp) terrainTick(g, elements(fx))
   if (g.status !== 'play') return fx

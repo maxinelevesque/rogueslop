@@ -183,6 +183,10 @@ Seek a strange side chamber on every first floor and on some deeper descents. Th
 
 **Field actions → Apotheosis** tracks the seals, relics, talents, artifacts and oaths behind your transformation. Look for a halo at 25 and wing ornaments at 50. **Settings → Reflections & dense particles** controls the extra rendering pass. Slow frames automatically lower resolution and disable the pass. Motion effects control critical lunges, rotating seals and particles.
 
+## Gods & Other Parasites
+
+Open **Field actions → Choose a patron**. Swearing is optional and lasts for this run. Each commandment has a seeded deadline in dungeon turns. Keep two to cast your patron’s miracle. Five answered commands make you a saint. Twelve make you a demigod. The Golden Maw wants gold, Saint Crumb feeds rats, the Eye collects discoveries, the Accountant sets kill quotas, the Mother watches your entrances and exits, and the Intern assigns paperwork in triplicate. Renouncing a god grants gold and protection, followed by permanent exile and a pursuit every 60 turns.
+
 ## Source
 
 - [Regional seals](src/regions.js), [guardians](src/guardians.js), [town stories](src/stories.js), [workshop](src/workshop.js) and [weather](src/weather.js)
