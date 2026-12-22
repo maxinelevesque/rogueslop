@@ -1,3 +1,4 @@
+import { legendOf } from './legends.js'
 import { surfaces, material } from './alchemy.js'
 import { domains, atLandmark, invokeLabel, landmarkStory } from './regions.js'
 import { guardians } from './guardians.js'
@@ -97,6 +98,7 @@ export function fieldPanel(g) {
     </div>
     <small>${foe ? 'Aimed at ' + (g.visions ? '???' : nameOf(foe)) + ' · ' + foe.hp + ' HP' : 'Face an enemy to shoot or zap.'} Each action takes a turn.</small>
     ${g.road ? `<div class="fieldGrid">${btn('lift', 'Return to town', !!retreatBlock(g))}${btn('journal', 'Quests')}</div><small>${retreatBlock(g) || 'Return to ' + region(g).town + '. The lift remembers this tile.'}</small>` : ''}
+    ${legendOf(g, 5) ? btn('rewind', 'Retrace step · Free', g.rooms[0].revised || g.rooms[0].lastStep?.turn !== g.turn) : ''}
     ${rods}
     ${g.road ? `<details class="domainNote"><summary>Alchemy · ${surfaces[material(g, g)]?.[0] || 'Terrain'}</summary><small>Face a cask or creature to kick it. Ignite oil and gas up to four tiles ahead. Frost freezes floods. Lightning travels through water.</small><div class="fieldGrid">${btn('kick', 'Kick / break')}${btn('pour', 'Pour oil ×' + g.oil, !g.oil)}${btn('spark', 'Spark · 2 MP', g.mp < 2)}${btn('exchange', 'Exchange · 4 MP', g.mp < 4)}</div></details>` : ''}
     <div class="fieldGrid">${btn('supplies', 'Supplies')}${btn('bestiary', 'Bestiary')}</div>

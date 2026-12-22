@@ -171,6 +171,12 @@ Open **Field actions → Alchemy**. Kick a barrel to spill oil or a blast cap to
 
 Kick an adjacent creature forward, or exchange places for four mana. Heavy monsters can break thin shale into persistent sinkholes. Lure enemies into a marked attack and the survivors can turn on the attacker. The map remembers changed ground. Turning and browsing menus are free.
 
+## The Treasury of Bad Decisions
+
+Find a legendary piece in sealed coffers or visit **Shop → Forbidden lots**. Each merchant sells one choice per run for two shards and 18 gold. Inspect it with a lens. Even a convincing fake can be cursed. Choose two permanent stones in **Gear → Gem sockets** to unlock a combination. Curses grow stronger and hungrier after 40 worn turns. A weapon earns a name at 20 kills.
+
+Try the Mortgage for 10,000 gold. Until you repay 11,000 in town, an Auditor hunts you every 80 turns. The Second Moon doubles your bolts and frost, and enemy ranged hits too. The Egg needs ten fresh descents. The Boots retrace one step per floor without undoing loot or combat. The Stomach absorbs spare gear up to four points per attribute. Always remove your third ring before removing the Ring of More Rings.
+
 ## Source
 
 - [Regional seals](src/regions.js), [guardians](src/guardians.js), [town stories](src/stories.js), [workshop](src/workshop.js) and [weather](src/weather.js)

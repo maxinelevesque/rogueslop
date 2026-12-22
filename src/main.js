@@ -6,7 +6,8 @@ import { purchase, liftLabel } from './campaign.js'
 import { village, street, walk, route, nearby } from './village.js'
 import { town, townPanel, promptStreet } from './town.js'
 import { inventory } from './inventory.js'
-import { stats, points, newGearCount } from './equipment.js'
+import { bid } from './legends.js'
+import { award, lootDice, stats, points, newGearCount } from './equipment.js'
 import { roomAt, chambers } from './generate.js'
 import { findName, hunger, underfoot, identify, pouchCount, pouchSize, isDark } from './survival.js'
 import { groundArt, fieldPanel, guide } from './field.js'
@@ -791,6 +792,22 @@ function input(action, uid) {
       const top = modal.scrollTop
       show('workshop', result)
       modal.scrollTop = top
+      return
+    }
+    if (panel === 'talk-0' && (cmd === 'lot' || action === 'repay')) {
+      let msg
+      if (action === 'repay' && g.debt && g.gold >= 11000) {
+        g.gold -= 11000
+        delete g.debt
+        msg = 'The account is closed.'
+      }
+      if (cmd === 'lot') msg = bid(g, n, award, lootDice(g, g.road.site, n, 1123))
+      if (msg) {
+        log(g, msg, 'gold')
+        save()
+        sounds.play('level')
+        show(panel, msg)
+      }
       return
     }
     if (cmd === 'reply' && panel === 'talk-' + n) {

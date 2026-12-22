@@ -775,3 +775,9 @@ body.walking .roadTop {
 .bench h3 { margin: 1.1rem 0 .4rem; color: var(--local); font: 1.18rem Pixel, monospace; }
 .bench .ware em { max-width: 32%; font-size: 1.15rem; text-align: right; }
 .roadLedger b { flex-shrink: 0; }
+
+.lots, .inlay { border:2px solid #987344; background:#251937; margin:.6rem auto; text-align:left; padding:.54rem; color:#ffde92; }
+.lots summary,.inlay summary { cursor:pointer; padding:.45rem; line-height:1.2; }
+.lots .lot { display:flex;flex-direction:column;align-items:flex-start;gap:.25rem; min-height:56px;white-space:normal }
+.lot small,.inlay small { color:#e6daf8;display:block;font-size:1rem;line-height:1.15; }
+.inlay button { width:100%; min-height:42px; margin:.25rem 0; }

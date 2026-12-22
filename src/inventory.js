@@ -1,3 +1,4 @@
+import { legacy, cutStone, legendOf } from './legends.js'
 import { liftLabel } from './campaign.js'
 import {
   amount,
@@ -90,6 +91,7 @@ function risk(g, item, current) {
     parts.push(btn('cleanse', 'Lift curse · 30g', '', g.gold < 30))
   } else if (item.seal === 'safe') parts.push('Identified · Safe to wear.')
   if (item.slot === 'ring' && !wearing(g, item)) {
+    if (legendOf(g, 7) && item.legend !== 7) parts.push(btn('third', 'Wear on third finger'))
     const left = worn(g, 'leftRing')
     const caption = left ? 'Replace left · ' + describe(left).name : 'Wear on left hand'
     parts.push(
@@ -216,6 +218,8 @@ function itemDetails(g, item, s, selling) {
     <div class="rolls">${Object.entries(bonuses)
       .map(([k, n]) => `<div><b>${amount(k, n)} ${attributes[k]}</b> <span>${explanation[k]}</span></div>`)
       .join('')}</div>
+    ${g.road ? legacy(g, item, btn) : ''}
+    ${!equipped && !item.pinned && legendOf(g, 1) && item.seal !== 'unknown' ? btn('digest', 'Devour forever · +30 food', 'sell', g.food > 90) : ''}
     <section class="setLines" style="--set:${family.color}">
       <strong>${family.name}</strong> · ${count} worn${count === after ? '' : ' → ' + after}
       ${family.sets.map(([n, perk]) => `<div class="${count >= n ? 'on' : ''}"><b>${n}</b> ${format(perk)} ${count < n && after >= n ? '<em class="heal">Unlock</em>' : count >= n && after < n ? '<em class="hurt">Lose</em>' : ''}</div>`).join('')}
@@ -391,6 +395,7 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
         </div>
         <div class="summaryStats">${delta('Melee', s.power)}${delta('Magic', s.magic)}${delta('Armor', s.armor + '%')}${delta('Crit', s.crit + '%')}</div>
         ${btn(left ? 'item:' + left.id : 'filter:ring', 'Left ring · ' + (left ? describe(left).name : 'Empty'), 'leftRing')}
+        ${legendOf(g, 7) ? btn(g.worn.thirdRing ? 'item:' + g.worn.thirdRing : 'filter:ring', 'Third ring · ' + (g.worn.thirdRing ? describe(worn(g, 'thirdRing')).name : 'Empty'), 'leftRing') : ''}
         <div class="sectionHead">Pack · ${bag.length}
           <select id="gearFilter" aria-label="Filter gear">${Object.entries({ '': 'All slots', ...slots })
             .map(
@@ -462,7 +467,14 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
       return
     }
     let focus
-    if (cmd === 'path') {
+    if (cmd === 'gem') {
+      const item = g.gear.find((i) => i.id === selected)
+      if (!item) return
+      notice = cutStone(g, item, Number(id))
+      if (!notice) return
+      view.dress()
+      save()
+    } else if (cmd === 'path') {
       const result = specialise(g, id)
       if (!result) return
       log(g, result, 'gold')
@@ -495,13 +507,26 @@ export function inventory(g, modal, view, save, use, sounds, heroName) {
       log(g, notice, 'ice')
       save()
       focus = (wands.includes(id) ? 'use:zap-' : 'use:try-') + id
-    } else if (['sell', 'equip', 'offhand', 'forge', 'pin', 'learn', 'appraise', 'cleanse'].includes(cmd)) {
+    } else if (
+      [
+        'sell',
+        'digest',
+        'third',
+        'equip',
+        'offhand',
+        'forge',
+        'pin',
+        'learn',
+        'appraise',
+        'cleanse',
+      ].includes(cmd)
+    ) {
       if (cmd === 'sell' && !selling) return
       const message = manage(g, cmd, cmd === 'learn' ? id : selected)
       if (!message) return
-      const dressing = cmd === 'equip' || cmd === 'offhand'
+      const dressing = ['equip', 'offhand', 'third'].includes(cmd)
       if (dressing) view.dress()
-      if (cmd === 'sell' || dressing) {
+      if (cmd === 'sell' || cmd === 'digest' || dressing) {
         detail = false
         if (dressing) filter = ''
       }
