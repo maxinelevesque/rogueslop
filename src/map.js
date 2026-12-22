@@ -1,3 +1,4 @@
+import { surfaces } from './alchemy.js'
 import { landmarks, domains, spent, active } from './regions.js'
 import { trueSight, visionRange } from './survival.js'
 import { id, clear, visible as canSee, distance } from './game.js'
@@ -34,6 +35,11 @@ export function drawMap(canvas, g, full = false) {
     rect(a, b, scale, '#35294d')
     rect(a, b, scale - 1, '#4e3c67')
   }
+  for (const [k, v] of Object.entries(g.rooms[0].ground || {}))
+    if (g.seen[k]) {
+      const [a, b] = k.split(',').map(Number)
+      rect(a, b, scale * 0.58, surfaces[v.kind][1])
+    }
   for (const p of landmarks(g)) {
     if (spent(p)) continue
     for (const q of p.danger)

@@ -165,6 +165,12 @@ The floor title fades after arrival and the message feed clears after a pause. T
 
 Each valid action gives enemies a turn. Opening panels, turning in place and changing the camera cost nothing.
 
+## The Alchemy of Disaster
+
+Open **Field actions → Alchemy**. Kick a barrel to spill oil or a blast cap to release venom. Pour a flask onto dry ground, step back and aim Spark up to four tiles ahead. Casks and gas explode onto neighbouring tiles, including yours. Throwing Venom leaves a cloud and Nectar creates water. Fire melts ice and boils water. Lightning conducts across an entire connected pool. Frost makes a slippery crossing for six turns.
+
+Kick an adjacent creature forward, or exchange places for four mana. Heavy monsters can break thin shale into persistent sinkholes. Lure enemies into a marked attack and the survivors can turn on the attacker. The map remembers changed ground. Turning and browsing menus are free.
+
 ## Source
 
 - [Regional seals](src/regions.js), [guardians](src/guardians.js), [town stories](src/stories.js), [workshop](src/workshop.js) and [weather](src/weather.js)
