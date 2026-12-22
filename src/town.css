@@ -781,3 +781,9 @@ body.walking .roadTop {
 .lots .lot { display:flex;flex-direction:column;align-items:flex-start;gap:.25rem; min-height:56px;white-space:normal }
 .lot small,.inlay small { color:#e6daf8;display:block;font-size:1rem;line-height:1.15; }
 .inlay button { width:100%; min-height:42px; margin:.25rem 0; }
+
+.herald{background:#efd5a0;color:#391e2c!important;padding:.8rem;border:5px double #6f3d35;font:1.36rem/1.05 VT;text-align:left;text-shadow:none}
+.herald>div{font:1rem Pixel;text-align:center;letter-spacing:.12em}
+.herald article{border-top:1px solid #894c36;margin-top:.45rem;padding-top:.45rem;color:#321322;overflow-wrap:anywhere}
+.herald small{color:#763930;font:1rem Pixel}
+.herald~h3{font:2rem Jacquard;color:var(--gold);margin:1rem auto .3rem}

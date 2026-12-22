@@ -191,6 +191,7 @@ export function leaveBones(g) {
   cells.sort(
     ([a, b], [x, z]) => Math.hypot(a - grave.x, b - grave.z) - Math.hypot(x - grave.x, z - grave.z),
   )
+  if (cells.length && grave.hero && g.road) g.rooms[0].ghost = { x: cells[0][0], z: cells[0][1] }
   if (cells.length) g.loot.push({ type: 'bones', x: cells[0][0], z: cells[0][1] })
 }
 

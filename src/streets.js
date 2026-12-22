@@ -1,4 +1,5 @@
 import { townSky } from './weather.js'
+import { community } from './society.js'
 import * as T from 'three'
 import { TILE } from './camera.js'
 import { random } from './generate.js'
@@ -344,7 +345,8 @@ export function buildStreets(scene, plan, site, tex, g) {
   // The square keeps its festival lanterns after a homecoming. Choosing
   // the public project adds embroidered pennants above the stalls.
   const life = townState(g)
-  if (life.secured || life.choice === 'town')
+  community(g, box, cone, light)
+  if (life.secured || life.choice === 'town' || life.event === 0 || life.event === 1)
     for (const side of [-1, 1]) {
       for (const z of [-7.4, 6.4]) {
         const x = side * 7.15
@@ -373,6 +375,7 @@ export function buildStreets(scene, plan, site, tex, g) {
     const root = new T.Group()
     root.position.set(x * TILE, 0, z * TILE)
     root.scale.set(0.065 * build, 0.065 * height, 0.065 * build)
+    if (i === 2 && life.missing) root.visible = false
     group.add(root)
     batch(root, new T.BoxGeometry(), body)
     const face = batch(root, new T.BoxGeometry(), head)

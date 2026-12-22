@@ -187,6 +187,12 @@ Seek a strange side chamber on every first floor and on some deeper descents. Th
 
 Open **Field actions → Choose a patron**. Swearing is optional and lasts for this run. Each commandment has a seeded deadline in dungeon turns. Keep two to cast your patron’s miracle. Five answered commands make you a saint. Twelve make you a demigod. The Golden Maw wants gold, Saint Crumb feeds rats, the Eye collects discoveries, the Accountant sets kill quotas, the Mother watches your entrances and exits, and the Intern assigns paperwork in triplicate. Renouncing a god grants gold and protection, followed by permanent exile and a pursuit every 60 turns.
 
+## A World Without You
+
+Visit an inn or open **Quests → Read the Herald** in town. The paper records events from play. Vote once per town, buy a home, harvest your garden or hire one of five companions. Companions act every three turns. Their shield prevents attrition and the inn can revive them. A missing official returns after you search two different dungeon chambers.
+
+Finishing an expedition writes a short local history. Future heroes can inherit memorials, a cottage and news. A retired veteran offers lenses. A killer can return as a named rival with a bounty. Search beside a wandering ghost to put it to rest. Existing save slots keep their own adventures.
+
 ## Source
 
 - [Regional seals](src/regions.js), [guardians](src/guardians.js), [town stories](src/stories.js), [workshop](src/workshop.js) and [weather](src/weather.js)

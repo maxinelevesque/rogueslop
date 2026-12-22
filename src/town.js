@@ -13,6 +13,7 @@ import {
   quest,
   retireValue,
 } from './roads.js'
+import { herald } from './society.js'
 import { auction } from './legends.js'
 import { workshop } from './workshop.js'
 import { stories, tale, crossing, standing } from './stories.js'
@@ -198,6 +199,7 @@ export function townPanel(g, which, notice = '') {
   const r = region(g),
     s = townState(g),
     site = g.road.site
+  if (which === 'herald') return herald(g, b)
   if (which === 'workshop' || which.startsWith('pledge-'))
     return workshop(g, b, notice, which === 'workshop' ? undefined : Number(which.split('-')[1]))
   if (which.startsWith('crossing-')) {
@@ -213,11 +215,22 @@ export function townPanel(g, which, notice = '') {
   const ledger = `<div class="roadLedger" role="status"><span>${notice}</span><b>${g.gold}g</b></div>`
   if (which.startsWith('talk-')) {
     const i = Number(which.at(-1))
+    if (i === 2 && s.missing)
+      return [
+        'Missing person',
+        '<p>Search ' +
+          s.missing +
+          ' different dungeon chambers to rescue ' +
+          r.folk[2] +
+          '.</p>' +
+          b('close', 'Return', 'tab'),
+      ]
     const content = `<div class="speaker">${image(r.folk[i])}<div><b>${r.folk[i]}</b><small>${[r.trade, r.inn, r.office][i]}</small></div></div>`
     return [
       [r.trade, r.inn, r.office][i],
       content +
         ledger +
+        (i === 1 ? b('herald', 'Herald · Recruit & settle', 'tab') : '') +
         (i === 0 ? b('workshop', 'Workshop · ' + (g.shards || 0) + ' shards', 'tab') : '') +
         '<details class="hearth" ' +
         (notice && notice.startsWith('◆') ? 'open' : '') +
@@ -245,6 +258,7 @@ export function townPanel(g, which, notice = '') {
       'Quest journal',
       `<p class="gold">${r.town} · ${r.dungeon}</p><p>${forecast(g)}</p>
     <p>${s.secured ? r.relic + ' recovered.' : g.returning ? 'Bring the ' + r.relic + ' to the first portal.' : 'Take the ' + r.relic + ' from the north vault on floor ' + r.depth + '. Evade or defeat ' + r.guardian + '.'}</p>
+    ${g.inTown ? b('herald', 'Read the Herald · Company & council', 'tab') : ''}
     ${tale(g, 0, b, true)}${g.inTown ? b('talk-0', 'Speak to ' + r.folk[0], 'tab') : ''}
     ${[0, 1].map((i) => contractCard(g, i) + (g.inTown ? b('talk-' + (2 - i), 'Speak to ' + r.folk[2 - i], 'tab') : '')).join('')}
     <p class="gold">Treasury · ${completed(g)}/5</p>

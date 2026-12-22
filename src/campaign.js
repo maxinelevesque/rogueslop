@@ -11,6 +11,7 @@ import {
   allHome,
   retreatBlock,
 } from './roads.js'
+import { levy } from './society.js'
 import { discount } from './stories.js'
 import { wonderFloor } from './marvels.js'
 import { seedTerrain } from './alchemy.js'
@@ -151,6 +152,7 @@ export function changeTown(g, n, makeFloor) {
 export function registerFloor(g) {
   if (g.road.towns[0].choice === 'self') g.barrier = Math.max(g.barrier, 5)
   const s = townState(g)
+  if (s.council === 1) g.barrier = Math.max(5, g.barrier)
   if (g.hero.role === 'Ranger' && g.floor > 1 && g.floor > s.deep) g.arrows += 2
   s.deep = Math.max(s.deep, g.floor)
   progress(g, 'depth', s.deep)
@@ -173,10 +175,18 @@ export const market = {
   rest: ['Bed & supper', 12, 0, 'ration', 'Restore HP, mana and food. Clear poison and chill.'],
   kit: ['Guild commission', 65, 1, 'weapon', 'A rare piece made for this town. One per hero.'],
 }
-export const stock = (g) => ['rations', 'potions', 'arrows', 'oil', 'lenses', region(g).specialty, 'kit']
+export const stock = (g) => [
+  'rations',
+  'potions',
+  'arrows',
+  'oil',
+  'lenses',
+  region(g).specialty,
+  ...(townState(g).event === 2 ? [] : ['kit']),
+]
 export const commission = (g) => ['weapon', 'armor', 'ring', 'helm', 'amulet'][g.road.site]
 export function localPrice(g, key) {
-  return Math.ceil((market[key][1] * (100 - discount(townState(g)))) / 100)
+  return Math.ceil((market[key][1] * (100 - discount(townState(g)) - levy(g))) / 100)
 }
 export function purchase(g, key) {
   if (!g.inTown || g.status !== 'play' || !['rest', ...stock(g)].includes(key)) return

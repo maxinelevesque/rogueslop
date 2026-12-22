@@ -1,3 +1,4 @@
+import { rememberWorld } from './society.js'
 import { completed, deliveries, retireValue } from './roads.js'
 import { score } from './expedition.js'
 import { provision } from './equipment.js'
@@ -137,6 +138,9 @@ export function saveBook(store = storage) {
           cause: g.messages.at(-1)?.text,
         }
         const next = {
+          ...(g.road && !g.challenge
+            ? { world: rememberWorld(g, chronicle.world) }
+            : { world: chronicle.world }),
           grave: status === 'dead' ? result : chronicle.grave,
           scores: [...chronicle.scores, result]
             .sort((a, b) => b.score - a.score)
