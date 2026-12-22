@@ -193,6 +193,22 @@ Visit an inn or open **Quests → Read the Herald** in town. The paper records e
 
 Finishing an expedition writes a short local history. Future heroes can inherit memorials, a cottage and news. A retired veteran offers lenses. A killer can return as a named rival with a bounty. Search beside a wandering ghost to put it to rest. Existing save slots keep their own adventures.
 
+## Apotheosis
+
+From a street or the town guide, open **Overworld → Explore in 3D**. The illustrated atlas still offers fast travel. Move with the arrows, WASD or the directional pad. Press Space or tap the highlighted action at a landmark. Gold roads lead to towns. The next frontier opens after you bring home the local relic. From Briarwick, walk north twice and east once to find Moss Abbey. Each region has a separate wilderness vault. The lift remembers wounded enemies and spent treasure there, independently of your regular dungeon.
+
+Look for striped caravans, red bandit tents and blue ponds. Caravans change sides of the road every 90 dungeon turns. Fish once every 90 dungeon turns per pond. Two cuts of meat or moonfish make a ration and raise ward to at least six. The illustrated bestiary records kills and which monsters supply meat. Wilderness steps change the time of day without spending food.
+
+Retire as usual after the fifth relic, or choose **Walk the inverted roads**. Every mirrored town is a gate to a mortal god. Watch the marked tiles and read the warning in Field actions. If you swore an oath before entering the first mirror, your own patron holds the fifth gate. Clear all five, then visit **Town guide → Retire your hero** for three choices.
+
+- **Ascension** lets future heroes worship you under the covenant of Doors.
+- **Dominion** installs you as the dungeon lord guarding the last mirror.
+- **Liberation** deposes the dungeon lord and makes future roadside rescues free.
+
+A completed wilderness vault unlocks the Ferryman when the expedition ends. Choosing a mirror ending unlocks the Seraph. Unlocks and legacies belong to this browser.
+
+For a daily expedition, tap **Random** above the hero creator and choose the UTC date. You can also enter a 32-bit seed. **Quest journal → Copy challenge link** shares the seed, or copies its number in the offline edition. Opening the link preselects the seed for a new hero. No saved character or inventory is shared. Seeded challenges start without inherited events and record a local score without altering family history or unlocking classes.
+
 ## Source
 
 - [Regional seals](src/regions.js), [guardians](src/guardians.js), [town stories](src/stories.js), [workshop](src/workshop.js) and [weather](src/weather.js)

@@ -109,6 +109,8 @@ export const houses = {
   },
 }
 const heirlooms = {
+  Ferryman: ['River oar', 'thorn', 'power', 2],
+  Seraph: ['Solar harp', 'moon', 'magic', 2],
   Ranger: ['Kestrel bow', 'thorn', 'crit', 6],
   Oracle: ['Star reliquary', 'moon', 'maxMp', 2],
   Knight: ['Oathkeeper', 'thorn', 'medicine', 3],

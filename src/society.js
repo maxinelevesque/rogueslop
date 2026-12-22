@@ -46,6 +46,11 @@ export function rememberWorld(g, prior = {}) {
     ...(g.newspaper || []).slice(0, 4),
   ]
   if (g.estate) world.estate = true
+  if (g.ending === 'Dominion') world.lord = { role: g.hero.role, name: g.hero.name }
+  if (g.ending === 'Liberation') {
+    delete world.lord
+    world.freePassage = true
+  }
   if (g.ending === 'Ascension') world.patron = g.hero.name
   return world
 }

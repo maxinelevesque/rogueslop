@@ -3,11 +3,12 @@ import { wonderHere, glory } from './marvels.js'
 import { legendOf } from './legends.js'
 import { surfaces, material } from './alchemy.js'
 import { domains, atLandmark, invokeLabel, landmarkStory } from './regions.js'
-import { guardians } from './guardians.js'
+import { guardians, judgments } from './guardians.js'
 import { roomAt } from './generate.js'
 import { region, carriers, retreatBlock } from './roads.js'
 import { icon } from './item-art.js'
 import { findIcon, wands, labels, effects } from './catalog.js'
+import { gameMeat } from './beyond.js'
 import { monsters, targets, nameOf } from './game.js'
 import { isDark, underfoot, findName, labelName, pouchCount, pouchSize } from './survival.js'
 import { dangerNear } from './expedition.js'
@@ -91,7 +92,7 @@ export function fieldPanel(g) {
     ${g.rooms[0].ghost && !g.rooms[0].ghost.released ? '<small>Restless ghost · Search beside the spirit to release it.</small>' : ''}
     ${wonderHere(g) ? '<section class="domainNote"><b>' + wonderHere(g)[0] + '</b> · ' + wonderHere(g)[2] + btn('marvel', roomAt(g).claimed ? 'Settled' : wonderHere(g)[1], !!roomAt(g).claimed) + '</section>' : ''}
     ${seal ? btn('invoke', invokeLabel(g, seal) + ' · 1 turn') : ''}
-    ${boss ? '<div class="gold">' + region(g).guardian + ' · ' + guardians[g.road.site][2] + '</div>' : ''}
+    ${boss ? '<div class="gold">' + (boss.title || region(g).guardian) + ' · ' + guardians[g.road.site][2] + ' ' + (judgments[boss.mortal]?.[1] || '') + '</div>' : ''}
     ${danger ? '<div class="gold">' + danger + '</div>' : ''}
     ${isDark(g) ? '<div class="violet">Dark chamber · Visibility reduced</div>' : ''}
     ${status ? '<div class="ice">' + status + '</div>' : ''}
@@ -126,7 +127,7 @@ export function guide(g, view) {
     list
       .map((type) => {
         const m = monsters[type]
-        return `<article class="guide"><img alt="" src="${view.creatureImage(type)}"><div><b>${m.name}</b><small>Base HP ${m.hp} · Power ${m.power} · ${m.xp} XP${carriers.includes(type) ? ' · Drops a ration' : ''}</small>${m.trait || 'Close in for a strike or pick it off from range.'}</div></article>`
+        return `<article class="guide"><img alt="" src="${view.creatureImage(type)}"><div><b>${m.name}</b><small>${m.depth ? 'Depth ' + m.depth + ' · ' + m.temper : 'Dungeon denizen'}<br>Base HP ${m.hp} · Power ${m.power} · ${m.xp} XP · ${g.hunt?.[type] || 0} slain${gameMeat.includes(type) ? ' · Meat for stew' : ''}${carriers.includes(type) ? ' · Drops a ration' : ''}</small>${m.trait || 'Close in for a strike or pick it off from range.'}</div></article>`
       })
       .join('')
   )

@@ -174,6 +174,7 @@ export function score(g) {
       g.kills * 12 +
       depths * 150 +
       completed(g) * 1000 +
+      g.road.towns.reduce((n, t) => n + (t.cleared ? 300 : 0) + (t.eclipse ? 1500 : 0), 0) +
       deliveries(g) * 250
     )
   }

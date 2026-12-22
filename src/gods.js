@@ -188,11 +188,26 @@ export function judge(g, cmd, prev, api) {
   if (f.heretic) f.deadline = g.turn + 60
   else decree(g)
 }
+const ancestor = (g) => String(g.world?.patron || '').replace(/[^\p{L}\p{N} -]/gu, '')
+export function venerate(g) {
+  if (!ancestor(g) || !pledge(g, 4)) return false
+  g.faith.ancestor = ancestor(g)
+  g.faith.favor = 2
+  g.barrier += 8
+  return true
+}
 export function temple(g, btn) {
   const f = g.faith
   if (!f)
     return (
       '<details class="pantheon"><summary>Choose a patron · Optional</summary><p>One faith for this run. Fulfil timed commands or face divine censure. Two favor buys a miracle.</p>' +
+      (ancestor(g)
+        ? '<article><b>' +
+          ancestor(g) +
+          ' · Ascended</b><p>Keep the covenant of Doors with two favor and eight ward.</p>' +
+          btn('venerate', 'Venerate ' + ancestor(g)) +
+          '</article>'
+        : '') +
       gods
         .map(
           ([name, img, order, spell, desc], n) =>
@@ -219,7 +234,7 @@ export function temple(g, btn) {
     '<details class="pantheon"><summary>' +
     title +
     ' · ' +
-    name +
+    (f.ancestor ? ancestor(g) : name) +
     ' · ' +
     (f.deadline - g.turn) +
     ' turns</summary>' +

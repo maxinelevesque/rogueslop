@@ -19,12 +19,14 @@ import { workshop } from './workshop.js'
 import { stories, tale, crossing, standing } from './stories.js'
 import { market, stock, commission, localPrice } from './campaign.js'
 import { stats } from './equipment.js'
+import { ascensionReady, endings } from './beyond.js'
 import { chambers } from './generate.js'
 import { icon } from './item-art.js'
 import { score } from './expedition.js'
 
-const b = (action, label, cls = '', disabled = false) =>
+export const townButton = (action, label, cls = '', disabled = false) =>
   `<button type="button" data-action="${action}" class="${cls}"${action === 'bag' ? ' aria-label="Gear"' : action === 'journal' ? ' aria-label="Quest journal"' : ''}${disabled ? ' disabled' : ''}>${label}</button>`
+const b = townButton
 const badge = (g, i) => {
   const c = townState(g).contracts[i]
   return c === 'done'
@@ -152,6 +154,7 @@ function roadMap(g, i) {
     <div class="mapDetail" style="--local:${r.color}">
       ${icon('amulet', r)}<div><h2>${r.town}</h2><span>${r.dungeon} · ${r.depth} floors</span></div>
       <p>${!open ? 'Bring the ' + roads[i - 1].relic + ' back to ' + roads[i - 1].town + ' to open this road.' : s.secured ? r.relic + ' recovered.' : r.greeting}</p>
+      <div class="trailEntry">${b('explore', 'Explore in 3D')}</div>
       <div class="roadButtons">${b('walk', 'Back to town')}${b('travel-' + i, here ? 'You are here' : open ? 'Travel to ' + r.town : 'Road locked', 'goldButton', here || !open)}</div>
     </div></div>`
 }
@@ -256,7 +259,7 @@ export function townPanel(g, which, notice = '') {
   if (which === 'journal')
     return [
       'Quest journal',
-      `<p class="gold">${r.town} · ${r.dungeon}</p><p>${forecast(g)}</p>
+      `<p class="gold">${r.town} · ${r.dungeon}</p><p>${forecast(g)}</p><p>Expedition code · ${g.seed}${g.challenge ? ' · Challenge' : ''}</p>${b('copy-challenge', globalThis.location?.protocol === 'file:' ? 'Copy expedition code' : 'Copy challenge link', 'tab')}
     <p>${s.secured ? r.relic + ' recovered.' : g.returning ? 'Bring the ' + r.relic + ' to the first portal.' : 'Take the ' + r.relic + ' from the north vault on floor ' + r.depth + '. Evade or defeat ' + r.guardian + '.'}</p>
     ${g.inTown ? b('herald', 'Read the Herald · Company & council', 'tab') : ''}
     ${tale(g, 0, b, true)}${g.inTown ? b('talk-0', 'Speak to ' + r.folk[0], 'tab') : ''}
@@ -281,9 +284,9 @@ export function townPanel(g, which, notice = '') {
     ]
   const v = retireValue(g)
   return [
-    which === 'won' ? 'Dawn returns' : 'Retire your hero?',
+    which === 'won' ? g.ending || 'Dawn returns' : 'Retire your hero?',
     `<div class="relicPrize">${icon('amulet', roads.at(-1))}</div><p class="gold">Amulet of Daybreak · All five relics home</p>
-    <p>${which === 'won' ? 'Daylight floods the valley. The bells of Briarwick ring out as your name enters the Hall of Heroes.' : 'Retiring ends this run and records your treasure in the Hall of Heroes.'}</p>` +
+    <p>${which === 'won' ? endings[g.ending] || 'Daylight floods the valley. The bells of Briarwick ring out as your name enters the Hall of Heroes.' : 'Retiring ends this run and records your treasure in the Hall of Heroes.'}</p>` +
       [
         ['Quests', deliveries(g) + ' / 10'],
         ['Gold', g.gold],
@@ -296,6 +299,13 @@ export function townPanel(g, which, notice = '') {
         .join('') +
       (which === 'won'
         ? b('honors', 'Hall of heroes', 'tab') + b('home', 'Title screen', 'tab')
-        : b('retire', 'Retire and record score', 'tab') + b('close', 'Keep adventuring', 'tab')),
+        : (ascensionReady(g)
+            ? Object.keys(endings)
+                .map((e, i) => b('destiny-' + i, e, 'tab'))
+                .join('')
+            : '<p>Walk the inverted roads and defeat five mortal gods to unlock three new endings.</p>' +
+              b('explore', 'Walk the inverted roads', 'tab')) +
+          b('retire', 'Retire and record score', 'tab') +
+          b('close', 'Keep adventuring', 'tab')),
   ]
 }

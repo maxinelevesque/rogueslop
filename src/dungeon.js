@@ -1,3 +1,4 @@
+import { passage } from './afterworld.js'
 import { cathedral } from './cathedral.js'
 import { terrainView } from './terrain-view.js'
 import { buildLandmarks } from './landmarks.js'
@@ -164,7 +165,7 @@ export function buildDungeon(scene, g, tex) {
   const rand = random(regionSeed(g) + g.floor)
   const aura = hues[depth - 1]
   const decor = random(regionSeed(g) ^ (g.floor * 51793))
-  const ambient = themes[depth - 1]
+  const ambient = g.side?.slot === 'mirror' ? [0.92, 0.06, 0.38] : themes[depth - 1]
   const add = (object, x, y, z) => {
     scene.add(object)
     object.position.set(x, y, z)
@@ -172,6 +173,8 @@ export function buildDungeon(scene, g, tex) {
     return object
   }
   const stone = masonry(tex, depth)
+  stone.uniforms.theme.value.set(...ambient)
+  const elevator = passage(g, add, tex)
   const acid = { x: 0, y: 0.41, z: 0, color: [0.24, 1, 0.055], power: 0 }
   const treasure = { x: 0, y: 0.4, z: 0, color: [1, 0.48, 0.03], power: 0 }
   const flare = { x: 0, y: 1.45, z: 0, color: ambient, power: 0 }
@@ -828,6 +831,7 @@ export function buildDungeon(scene, g, tex) {
       flare.z = origin.z
       flare.power = kind === 'swing' ? 6 : kind === 'goldstorm' ? 32 : 17
     },
+    lift: elevator.lift,
     pickups,
     addPickup,
     burn,
@@ -843,6 +847,7 @@ export function buildDungeon(scene, g, tex) {
       showLandmarks(t, range)
       showTerrain(t, range)
       nave(t, player, range)
+      elevator.update(t, range)
       u.sight.value = Math.min(range, 100) * TILE
       u.traveler.value.set(g.x * TILE, g.z * TILE)
       u.time.value = t

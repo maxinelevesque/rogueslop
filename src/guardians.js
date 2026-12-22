@@ -8,6 +8,56 @@ export const guardians = [
   ['Silver cut', 'Broken waltz', 'Dodge the diagonal. Shatter the silver seal to dispel doubles.'],
   ['Starfall', 'Total eclipse', 'Leave the beam. A second ray splits from the heart of the eclipse.'],
 ]
+export const judgments = [
+  [
+    'King’s tax',
+    'The mark consumes 12 gold.',
+    (g) => {
+      g.gold = Math.max(0, g.gold - 12)
+    },
+  ],
+  [
+    'Lean season',
+    'The mark consumes 8 food.',
+    (g) => {
+      g.food = Math.max(0, g.food - 8)
+    },
+  ],
+  [
+    'Afterimage',
+    'The mark distorts your sight.',
+    (g) => {
+      g.visions = 4
+    },
+  ],
+  [
+    'Foreclosure',
+    'The mark breaks your ward.',
+    (g) => {
+      g.barrier = 0
+    },
+  ],
+  [
+    'No exit',
+    'The mark binds you for one turn.',
+    (g) => {
+      g.snare = 2
+    },
+  ],
+  [
+    'Unpaid leave',
+    'The mark drains 4 mana.',
+    (g) => {
+      g.mp = Math.max(0, g.mp - 4)
+    },
+  ],
+]
+export function judgment(g, u, log) {
+  const rite = judgments[u.mortal]
+  if (!rite) return
+  rite[2](g)
+  log(g, rite[1], 'hurt')
+}
 export const enraged = (u) => !!u.risen || u.hp * 2 <= u.max
 export function pattern(g, u) {
   const site = g.road.site,
@@ -44,7 +94,7 @@ export function pattern(g, u) {
       line.findIndex((p) => p.x === exits[0].x && p.z === exits[0].z),
       1,
     )
-  return { x: g.x, z: g.z, line, rite: guardians[site][Number(second)], second }
+  return { x: g.x, z: g.z, line, rite: judgments[u.mortal]?.[0] || guardians[site][Number(second)], second }
 }
 
 // A wind-up spends the guardian's action. The normal damage and armor path

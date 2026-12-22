@@ -218,6 +218,10 @@ export function crossing(g, n) {
     ['Buy three lenses · 24g', 'gold', 24, 'lenses', 3],
     ['Light the way · 1 oil, +1 renown', 'oil', 1, 'rescue', 1],
   ]
+  if (g.world?.freePassage && offers[n][3] === 'rescue') {
+    offers[n][0] = 'Give safe passage · Free · +1 renown'
+    offers[n][2] = 0
+  }
   return { name, text, offer: offers[n] }
 }
 export function travelChoice(g, n, option) {

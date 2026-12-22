@@ -1,3 +1,4 @@
+import { unlocks } from './beyond.js'
 import { rememberWorld } from './society.js'
 import { completed, deliveries, retireValue } from './roads.js'
 import { score } from './expedition.js'
@@ -52,6 +53,19 @@ export const classes = [
     title: 'True sight · +1 MP per kill',
   },
 ]
+export const allClasses = [
+  ...classes,
+  {
+    name: 'Ferryman',
+    hp: 32,
+    mp: 11,
+    power: 7,
+    magic: 9,
+    icon: 'ranger',
+    title: 'Oil & ration on first descent',
+  },
+  { name: 'Seraph', hp: 28, mp: 14, power: 6, magic: 11, icon: 'oracle', title: 'Gain ward on every kill' },
+]
 export const dyes = [
   ['Crimson', '#ed214b', '#7a0a38'],
   ['Violet', '#a858ff', '#50209c'],
@@ -61,7 +75,7 @@ export const dyes = [
   ['Moonlight', '#edecff', '#727aa4'],
 ]
 export function adventurer(input = {}) {
-  const role = classes.find((c) => c.name === input?.role)?.name || 'Knight'
+  const role = allClasses.find((c) => c.name === input?.role)?.name || 'Knight'
   const name = typeof input?.name === 'string' ? input.name.trim().slice(0, 16) : ''
   const dye = Number.isInteger(input?.dye) && dyes[input.dye] ? input.dye : 0
   return { name: name || 'Ash', role, dye }
@@ -134,6 +148,8 @@ export function saveBook(store = storage) {
                 treasure: retireValue(g).total,
               }
             : {}),
+          ...(g.challenge ? { seed: g.seed } : {}),
+          ...(g.ending ? { ending: g.ending } : {}),
           score: score(g),
           cause: g.messages.at(-1)?.text,
         }
@@ -141,7 +157,8 @@ export function saveBook(store = storage) {
           ...(g.road && !g.challenge
             ? { world: rememberWorld(g, chronicle.world) }
             : { world: chronicle.world }),
-          grave: status === 'dead' ? result : chronicle.grave,
+          unlocked: g.road && !g.challenge ? unlocks(g, chronicle.unlocked) : chronicle.unlocked,
+          grave: status === 'dead' && !g.challenge ? result : chronicle.grave,
           scores: [...chronicle.scores, result]
             .sort((a, b) => b.score - a.score)
             .filter((entry, i) => i < 10 || entry.status === 'won'),

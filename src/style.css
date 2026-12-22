@@ -1861,3 +1861,36 @@ body:not(.still) .revelation .itemName{animation:revealGold 1.5s ease-out}
 .pantheon p{font:1.25rem/1.13 VT;color:#e6cff9}
 .pantheon svg{float:left;width:42px;height:42px;margin-right:.6rem;image-rendering:pixelated}
 .pantheon .tab{width:100%;min-height:48px;clear:both;white-space:normal}
+
+/* The field guide is a stack of inked folios. */
+#modal .guide {
+  margin: 10px 0;
+  padding: 14px 13px;
+  gap: 12px;
+  background:
+    linear-gradient(100deg, #a7754440, transparent 13% 88%, #9e623b30),
+    repeating-linear-gradient(0deg, #fff3d209 0 3px, #60390008 4px 5px),
+    #f1d597;
+  box-shadow: inset 0 0 0 3px #c08c59, inset 0 0 0 5px #75402b;
+  border: 1px solid #f5cc84;
+  color: #362032;
+  text-shadow: none;
+  line-height: 1.08;
+  font-size: clamp(18px, 1.15rem, 24px);
+}
+#modal .guide b {
+  display: block;
+  color: #7b2533;
+  font: 1.65em/1 Jacquard, serif;
+}
+#modal .guide small {
+  display: block;
+  color: #59362e;
+  font-size: .92em;
+}
+#modal .guide img {
+  padding: 3px;
+  filter: sepia(.25) drop-shadow(1px 3px 1px #5122194a);
+  border-block: 2px solid #ad7847;
+  flex: none;
+}

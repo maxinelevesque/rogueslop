@@ -36,13 +36,13 @@ export function followers(scene, g, town) {
   const mentor = elder && add({ role: elder.role, dye: 4 }, 0.85)
   if (mentor) mentor.root.position.set(-1.9 * TILE, 0, 2 * TILE)
   return {
-    update(t, hero, yaw, step) {
+    update(t, hero, yaw, step, rise = 0) {
       if (companion) {
         const r = companion.root
         const x = hero.x + Math.cos(yaw) * 1.25,
           z = hero.z - Math.sin(yaw) * 1.25
         r.visible = c.hp > 0 && (town || !!g.tiles[id(Math.round(x / TILE), Math.round(z / TILE))])
-        r.position.set(x, 0, z)
+        r.position.set(x, rise, z)
         r.rotation.y = yaw
         companion.pose(t, step)
       }
