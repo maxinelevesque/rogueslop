@@ -763,3 +763,25 @@ body:not(.play) :is(#hud, #arms, #labels, #vignette, #flash),
     clip-path: inset(50%);
   }
 }
+
+#slotName {
+  min-height: 44px;
+  padding: 4px 10px;
+  font: inherit;
+  color: var(--gold);
+  border-bottom: 1px solid #ad794c;
+  background: #22142fd9;
+}
+#challengeSeed {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  font: inherit;
+  color: var(--cream);
+  background: #140c21;
+  border: 2px solid #9270ad;
+  padding: 10px;
+}
+#roles:has(:nth-child(6)) { grid-template-columns: repeat(4, minmax(0,1fr)); }
+#roles [data-action="role-5"] img { filter: hue-rotate(78deg) brightness(1.28); }
+#roles [data-action="role-6"] img { filter: sepia(1) saturate(2) brightness(1.48); }

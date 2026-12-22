@@ -8,8 +8,8 @@ import { houses, slots, worn } from './equipment.js'
 // Sculpt in small, whole pixel units. Bake a palette and directional shading
 // into one mesh per joint, so the detail costs no extra draw calls.
 export function heroModel({ role, dye }, run) {
-  const oracle = role === 'Oracle',
-    ranger = role === 'Ranger'
+  const oracle = role === 'Oracle' || role === 'Seraph',
+    ranger = role === 'Ranger' || role === 'Ferryman'
   const mage = role === 'Arcanist' || oracle,
     rogue = role === 'Reaver'
   const [, cloth, fold] = dyes[dye]
@@ -453,6 +453,27 @@ export function heroModel({ role, dye }, run) {
             n % 2 ? '#ff7022' : shine,
             -s * 0.45,
           )
+  }
+  if (role === 'Seraph')
+    for (const s of [-1, 1])
+      for (let j = 0; j < 8; j++) {
+        block(
+          torso,
+          s * (6 + j * 1.55),
+          17 + j * 1.44,
+          5,
+          2.1,
+          9 - j * 0.4,
+          1.85,
+          j % 2 ? shine : '#fff9ec',
+          -s * 0.61,
+        )
+      }
+  if (role === 'Ferryman') {
+    block(head, 0, 9, 0, 17, 1, 15, bronze)
+    block(head, 0, 10, 0, 12, 1.2, 12, gold)
+    block(cloak, 0, -1, 6, 0.96, 32, 1, gold, 0.56)
+    block(cloak, 7, -12, 6, 4, 8, 1, bronze, 0.56)
   }
   for (const [part, geos] of parts) {
     part.add(new T.Mesh(mergeGeometries(geos), material))

@@ -163,7 +163,7 @@ export const place = (g) =>
   g.road
     ? g.inTown
       ? region(g).town
-      : region(g).dungeon + ' · ' + g.floor + '/' + region(g).depth
+      : g.side?.name || region(g).dungeon + ' · ' + g.floor + '/' + region(g).depth
     : 'Floor ' + g.floor
 export const completed = (g) => g.road.towns.filter((s) => s.secured).length
 export const allHome = (g) => completed(g) === roads.length

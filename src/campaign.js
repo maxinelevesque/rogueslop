@@ -152,6 +152,10 @@ export function changeTown(g, n, makeFloor) {
 export function registerFloor(g) {
   if (g.road.towns[0].choice === 'self') g.barrier = Math.max(g.barrier, 5)
   const s = townState(g)
+  if (g.hero.role === 'Ferryman' && g.floor > 1 && g.floor > s.deep) {
+    g.oil++
+    g.rations++
+  }
   if (s.council === 1) g.barrier = Math.max(5, g.barrier)
   if (g.hero.role === 'Ranger' && g.floor > 1 && g.floor > s.deep) g.arrows += 2
   s.deep = Math.max(s.deep, g.floor)
@@ -215,6 +219,11 @@ export function purchase(g, key) {
   return key === 'rest' ? 'You wake rested and well fed.' : (key === 'kit' ? s.sold : name) + ' packed.'
 }
 export function liftLabel(g) {
+  if (g.side)
+    return (
+      g.side.name +
+      (g.key ? ' · Cleared. Return by lift or portal.' : ' · Defeat the keeper in the north vault.')
+    )
   return g.returning
     ? 'Carry ' + region(g).relic + ' to the entry portal.'
     : g.floor === region(g).depth

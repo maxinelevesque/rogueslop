@@ -241,6 +241,42 @@ async function checkFinale(page, press, ready, save) {
   await press('#modal [data-action="honors"]')
   assert.match(await page.locator('#modal').innerText(), /Retired/)
   console.log('Floor 26, Amulet, homecoming and Hall of Heroes passed.')
+  act(run, 'forward')
+  assert.ok(run.inTown)
+  for (const t of run.road.towns.slice(0, 4)) t.eclipse = true
+  await load()
+  await press('#town [data-action="town"]')
+  await press('#town [data-action="retirement"]')
+  await press('#modal [data-action="explore"]')
+  assert.match(await page.locator('.trailTitle').innerText(), /Devouring Star/)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await press('.trailActions [data-action="port-4"]')
+  const battle = await save()
+  assert.equal(battle.side.slot, 'mirror')
+  assert.equal(battle.units.find((u) => u.boss).mortal, 4)
+  await page.locator('body.play #world').waitFor()
+  run.road.towns[4].eclipse = true
+  await load()
+  await press('#town [data-action="town"]')
+  await press('#town [data-action="retirement"]')
+  await press('#modal [data-action="destiny-0"]')
+  await press('#modal [data-action="fate-0"]')
+  assert.equal((await save()).ending, 'Ascension')
+  await press('#modal [data-action="home"]')
+  await press('#menu [data-action="new"]')
+  await press('[data-action="role-6"]')
+  await press('#begin')
+  await page.locator('body.walking #world').waitFor()
+  await press('#town [data-action="town"]')
+  await press('#town [data-action="enter-1"]')
+  await press('#field')
+  await press('.pantheon > summary')
+  await press('[data-action="venerate"]')
+  const heir = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('undercrypt-1-slots')).find((s) => s?.hero?.role === 'Seraph'),
+  )
+  assert.equal(heir.faith.ancestor, run.hero.name)
+  console.log('Mirror vault, Ascension, Seraph and inherited worship passed.')
 }
 
 async function play(url, mobile) {
@@ -267,6 +303,15 @@ async function play(url, mobile) {
     await ready()
     await press('#menu [data-action="new"]')
     await checkPortraits(page, '.role img', 5)
+    await press('#slotName')
+    await press('[data-action="daily"]')
+    assert.match(await page.locator('#slotName').innerText(), /\d{8}/)
+    await press('#slotName')
+    await page.locator('#challengeSeed').fill('0')
+    await press('[data-action="custom-seed"]')
+    assert.match(await page.locator('#slotName').innerText(), /· 0 /)
+    await press('#slotName')
+    await press('[data-action="random-seed"]')
     await press('[data-action="role-3"]')
     assert.match(await page.locator('#specialty').innerText(), /Ranger/)
     await press('[data-action="role-4"]')
@@ -324,6 +369,23 @@ async function play(url, mobile) {
     assert.equal((await save()).rations, 3)
     assert.equal((await save()).gold, 22)
     await press('#modal .exit')
+    await press('#town [data-action="roads"]')
+    await press('#town [data-action="explore"]')
+    await page.locator('body.onTrail #world').waitFor()
+    for (const [dir, key] of [
+      [0, 'w'],
+      [0, 'ArrowUp'],
+      [1, 'd'],
+    ]) {
+      if (mobile) await press('#town [data-action="stride-' + dir + '"]')
+      else await page.keyboard.press(key)
+    }
+    assert.match(await page.locator('.trailTitle').innerText(), /Moss Abbey/)
+    await press('.trailActions [data-action="port-0"]')
+    assert.equal((await save()).side.name, 'Moss Abbey')
+    await press('#field')
+    await press('[data-action="lift"]')
+    assert.equal((await save()).inTown, true)
     await press('#town [data-action="roads"]')
     await press('[data-action="inspect-4"]')
     assert.ok(await page.locator('[data-action="travel-4"]').isDisabled())

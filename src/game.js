@@ -23,12 +23,13 @@ import {
 } from './campaign.js'
 import { legendOf, earnedName, lot, legendTurn, undo, hatch } from './legends.js'
 import { summon, invoke, groundTurn, landmarkStory } from './regions.js'
-import { guardianTurn } from './guardians.js'
-import { adventurer, classes } from './saves.js'
+import { guardianTurn, judgment } from './guardians.js'
+import { adventurer, allClasses as classes } from './saves.js'
 import { provision, stats, award, describe, lootDice, worn } from './equipment.js'
 import { bestiary, flying, inBlast, breathLine } from './bestiary.js'
 import { wands, traps, weaponType } from './catalog.js'
 import { report, meetRival, killer, crewTurn, haunt, villageLife } from './society.js'
+import { enterVault, leaveVault, rewards } from './beyond.js'
 import { prayer, judge } from './gods.js'
 import { wonders, marvel, spread } from './marvels.js'
 import { material, terrainTick, react, fieldTrick, collateral, brawl, lay } from './alchemy.js'
@@ -159,6 +160,12 @@ export function continueCampaign(g) {
 }
 export function townAction(g, action, n) {
   if (!g.road || !g.inTown || g.status !== 'play') return false
+  if (action === 'outpost') {
+    if (!enterVault(g, monsters)) return false
+    reveal(g)
+    log(g, g.side.name + ' · Defeat the keeper, then leave by the portal or lift.', 'gold')
+    return true
+  }
   if (action === 'travel') {
     if (!changeTown(g, n, makeFloor)) return false
     villageLife(g)
@@ -323,6 +330,8 @@ function hurt(g, u, damage, fx, crit = false) {
   log(g, nameOf(u) + ' slain! +' + xp + ' XP', 'gold')
   fx.push({ kind: 'kill', uid: u.uid, x: u.x, z: u.z })
   if (g.road) {
+    if (g.hero.role === 'Seraph' && g.barrier < 18) g.barrier++
+    rewards(g, u)
     if (u.rival) {
       g.gold += 45
       g.avenged = u.rival
@@ -333,7 +342,8 @@ function hurt(g, u, damage, fx, crit = false) {
     earnedName(g, region(g).dungeon, log)
     progress(g, 'kills')
     if (u.elite) progress(g, 'elites')
-    if (u.boss) {
+    if (u.boss && g.side) log(g, 'The keeper is dead. Return to the portal or lift.', 'gold')
+    if (u.boss && !g.side) {
       townState(g).guardianSlain = true
       if (!g.returning && !townState(g).secured)
         log(g, 'Guardian slain. Take the relic from the vault.', 'gold')
@@ -795,6 +805,7 @@ function enemyTurn(g, fx, noise) {
         log(g, blast.rite ? 'Dodged ' + blast.rite + '!' : 'Fire scorches empty stone.', 'ice')
         continue
       }
+      if (u.mortal != null) judgment(g, u, log)
     } else if (
       !u.boss &&
       !fleeing &&
@@ -927,6 +938,7 @@ export function act(g, action, uid) {
   }
   if (action === 'lift' && g.road) {
     if (!callLift(g)) return fail(retreatBlock(g))
+    if (g.side) leaveVault(g)
     villageLife(g)
     log(g, 'You return to ' + region(g).town + '.', 'gold')
     return [{ kind: 'town' }]
@@ -1178,6 +1190,11 @@ export function act(g, action, uid) {
   if (g.hp) spread(g, fx, log, summon)
   if (g.road && g.hp) terrainTick(g, elements(fx))
   if (g.status !== 'play') return fx
+  if (g.side && offset !== -1 && !distance(g, g.gate)) {
+    leaveVault(g)
+    villageLife(g)
+    return [{ kind: 'town' }]
+  }
   if (g.returning && !distance(g, g.gate)) {
     ascend(g, monsters, fx, log)
     if (g.inTown && g.road) {
@@ -1189,6 +1206,7 @@ export function act(g, action, uid) {
   }
   if (
     ((!distance(g, g.gate) && (!g.road || offset !== -1)) || g.fall) &&
+    !g.side &&
     g.floor < campaignDepth(g) &&
     !g.returning
   ) {

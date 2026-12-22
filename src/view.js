@@ -1,5 +1,5 @@
 import { buildStreets } from './streets.js'
-import { classes } from './saves.js'
+import { allClasses as classes } from './saves.js'
 import { roads } from './roads.js'
 import { labels, obscured, visionRange } from './survival.js'
 import { findIcon } from './catalog.js'
@@ -7,6 +7,7 @@ import { looks } from './creatures.js'
 import { paintIcon } from './item-art.js'
 import { stainedGlass, shaft, border, cobweb } from './ornaments.js'
 import { sorcery } from './sorcery.js'
+import { atlas3d } from './atlas3d.js'
 import { followers } from './followers.js'
 import { polishedStone } from './reflections.js'
 import { glory } from './marvels.js'
@@ -25,7 +26,7 @@ async function textures() {
     'floor',
     'stone',
     ...Object.keys(looks),
-    ...classes.map((c) => c.icon),
+    ...new Set(classes.map((c) => c.icon)),
     'candles',
     'bones',
     'crystal',
@@ -118,7 +119,8 @@ export async function createView(canvas, g, settings) {
   const tex = await textures()
   const magic = sorcery(scene, tex)
   const polish = polishedStone(renderer)
-  let impactTime = 0
+  let impactTime = 0,
+    ride = 0
   let mode = 'home',
     stage,
     player,
@@ -278,7 +280,7 @@ export async function createView(canvas, g, settings) {
     }
   }
   function likeness(unit) {
-    return unit.boss ? roads[g.road?.site ?? 0].guardianArt : unit.type
+    return unit.boss && !g.side ? roads[g.road?.site ?? 0].guardianArt : unit.type
   }
   function spawn(unit) {
     const map = tex[likeness(unit)]
@@ -348,6 +350,14 @@ export async function createView(canvas, g, settings) {
     target.getContext('2d').putImageData(portrait.image, 0, 0)
   }
   let plan, sightlines
+  function explore() {
+    stop()
+    document.querySelector('#game').prepend(canvas)
+    mode = 'atlas'
+    hall = atlas3d(g)
+    resize()
+    startFrames()
+  }
   function village(layout, p) {
     stop()
     plan = layout
@@ -407,8 +417,9 @@ export async function createView(canvas, g, settings) {
       }
     }
   }
-  function floor() {
+  function floor(arriving = false) {
     stop()
+    ride = arriving && motion() ? 1 : 0
     document.querySelector('#game').prepend(canvas)
     mode = 'play'
     dress()
@@ -471,7 +482,15 @@ export async function createView(canvas, g, settings) {
       camera.position.set(pivot.x, 1.62 + 0.062 * bounce + 0.006 * Math.sin(t * 1.9), pivot.z)
       camera.rotation.x = -0.048 + 0.044 * hit
     }
-    party?.update(t, pivot, y, pose.stride)
+    if (mode === 'play' && ride) {
+      ride = motion() ? Math.max(0, ride - dt * 1.15) : 0
+      const height = 4.8 * ride * ride * (3 - 2 * ride)
+      camera.position.y += height
+      player.root.position.y = height
+      shade.position.y = 0.045 + height
+      hall.lift(height)
+    }
+    party?.update(t, pivot, y, pose.stride, ride ? shade.position.y - 0.045 : 0)
     if (motion() && impactTime > 0) {
       impactTime = Math.max(0, impactTime - dt * 3.4)
       camera.translateZ(-0.29 * Math.sin(Math.PI * impactTime))
@@ -499,12 +518,14 @@ export async function createView(canvas, g, settings) {
       const mask = g.visions && !u.boss ? species[(g.turn + u.uid * 13) % species.length] : real
       const map = chest
         ? tex.chest
-        : u.echo && !g.visions
-          ? tex[classes.find((c) => c.name === g.hero.role).icon]
-          : tex[mask]
+        : u.veteran
+          ? tex[classes.find((c) => c.name === u.veteran)?.icon || classes[0].icon]
+          : u.echo && !g.visions
+            ? tex[classes.find((c) => c.name === g.hero.role).icon]
+            : tex[mask]
       // Refit both the silhouette and its shadow on reveals, polymorphs and visions.
       const [height, hover] = looks[mask]
-      const h = chest ? 1.05 : height * (u.elite ? 1.18 : 1)
+      const h = chest ? 1.05 : height * (u.boss && g.side ? 1.5 : u.elite ? 1.18 : 1)
       const w = (map.image.width / map.image.height) * h
       const floating = chest ? 0 : u.echo ? 0.35 : hover
       m.material.map = map
@@ -615,6 +636,11 @@ export async function createView(canvas, g, settings) {
     const t = motion() ? time : 0
     const k = motion() ? 1 - Math.exp(-dt * 18) : 1
     knock = Math.max(0, knock - dt * 4.5)
+    if (mode === 'atlas') {
+      hall.render(renderer, dt, t)
+      requestAnimationFrame(render)
+      return
+    }
     if (mode === 'create') {
       player.root.rotation.y = lerp(player.root.rotation.y, spinTo, k)
       player.pose(t)
@@ -684,7 +710,12 @@ export async function createView(canvas, g, settings) {
     setTimeout(() => element.remove(), 420)
   }
   function effects(list) {
-    if (list.some((f) => f.kind === 'descend' || f.kind === 'rebuild')) return floor()
+    if (list.some((f) => f.kind === 'descend')) return floor(true)
+    if (list.some((f) => f.kind === 'rebuild')) return floor()
+    if (ride) {
+      ride = 0
+      hall.lift(0)
+    }
     focus = null
     const targets = []
     for (const fx of list) {
@@ -750,6 +781,7 @@ export async function createView(canvas, g, settings) {
     },
     floor,
     village,
+    explore,
     walk(p) {
       travel.push(p)
     },

@@ -1,12 +1,14 @@
+import { point, setOut, trailMenu, walkTrail, worldAction } from './wild.js'
+import { ascensionReady, challenge, dailySeed, endRun, endings } from './beyond.js'
 import { civil, inherit } from './society.js'
-import { pledge, gods, instruction } from './gods.js'
+import { pledge, venerate, gods, instruction } from './gods.js'
 import { atLandmark, invokeLabel, terrainHint } from './regions.js'
 import { place, region, roads, townState, contract } from './roads.js'
 import { craft, pacts } from './workshop.js'
 import { crossing, travelChoice, respond } from './stories.js'
 import { purchase, liftLabel } from './campaign.js'
 import { village, street, walk, route, nearby } from './village.js'
-import { town, townPanel, promptStreet } from './town.js'
+import { town, townButton, townPanel, promptStreet } from './town.js'
 import { inventory } from './inventory.js'
 import { bid } from './legends.js'
 import { award, lootDice, stats, points, newGearCount } from './equipment.js'
@@ -33,10 +35,12 @@ import { createView } from './view.js'
 import { audio } from './audio.js'
 import { spriteURL } from './assets.js'
 
-import { storage, saveBook, playable, classes, adventurer, dyes } from './saves.js'
+import { storage, saveBook, playable, allClasses as classes, adventurer, dyes } from './saves.js'
 const $ = (s) => document.querySelector(s)
 const book = saveBook()
 const g = {}
+let runSeed,
+  trailNote = ''
 let roadMode = 'walk',
   roadSelection = 0,
   plan,
@@ -45,6 +49,8 @@ const walking = () => screen === 'town' && roadMode === 'walk'
 function drawTown() {
   document.body.classList.toggle('walking', walking())
   $('#hud').hidden = !walking()
+  document.body.classList.toggle('onTrail', roadMode === 'trail')
+  if (roadMode === 'trail') return trailMenu($('#town'), g, trailNote, townButton)
   town($('#town'), g, roadMode, roadSelection, plan)
 }
 let screen = 'home',
@@ -271,10 +277,13 @@ function hud() {
   $('#wealth').dataset.action = g.gold < 30 ? 'bag' : 'goldstorm'
   $('#wealth').setAttribute('aria-label', g.gold < 30 ? 'Gold and keys' : 'Cast Goldstorm for 30 gold')
   $('#keys').textContent = g.returning ? '♥' : Number(g.key)
-  $('#floor').textContent =
-    (g.returning ? 'ESCAPE · F' : 'FLOOR ') +
-    (g.road ? g.floor + '/' + region(g).depth : String(g.floor).padStart(2, '0'))
-  $('#title').textContent = g.road ? region(g).dungeon : floors[g.floor - 1]
+  $('#floor').textContent = g.side
+    ? g.side.slot === 'mirror'
+      ? 'MIRROR WORLD'
+      : 'WILDERNESS'
+    : (g.returning ? 'ESCAPE · F' : 'FLOOR ') +
+      (g.road ? g.floor + '/' + region(g).depth : String(g.floor).padStart(2, '0'))
+  $('#title').textContent = g.road ? g.side?.name || region(g).dungeon : floors[g.floor - 1]
   $('#sound').innerHTML = svg(options.sound ? icons.sound : icons.muted)
   $('#sound').setAttribute('aria-label', options.sound ? 'Mute sound' : 'Enable sound')
   $('#sound').setAttribute('aria-pressed', String(options.sound))
@@ -316,8 +325,27 @@ function show(which, notice) {
     return
   }
   let title, content
-  const head = screen === 'home' || g.status === 'play'
-  if (
+  const head = screen === 'home' || screen === 'create' || g.status === 'play'
+  if (which === 'seeds') {
+    title = 'Seeded expeditions'
+    content =
+      '<p>Daily and shared codes start without inherited visitors or estates. These runs earn scores but never change your world.</p>' +
+      tab('daily', 'Play today · ' + dailySeed() + ' UTC') +
+      '<label for="challengeSeed">Expedition code</label><input id="challengeSeed" type="text" inputmode="numeric" maxlength="10" placeholder="Enter up to 10 digits" value="' +
+      (runSeed ?? '') +
+      '"><small id="seedError" role="alert"></small>' +
+      tab('custom-seed', 'Use this code') +
+      tab('random-seed', 'Random · Family legacy')
+  } else if (which.startsWith('destiny-')) {
+    const name = Object.keys(endings)[Number(which.split('-')[1])]
+    title = name
+    content =
+      '<p>' +
+      endings[name] +
+      '</p><p>This ends the run and records your score.</p>' +
+      tab('fate-' + which.split('-')[1], 'Confirm ' + name) +
+      tab('retirement', 'Back')
+  } else if (
     which === 'herald' ||
     which === 'workshop' ||
     which.startsWith('pledge-') ||
@@ -381,9 +409,10 @@ function show(which, notice) {
             '<small>' +
             (r.status === 'won'
               ? r.relics
-                ? 'Retired · ' + r.quests + ' quests'
+                ? (r.ending || 'Retired') + ' · ' + r.quests + ' quests'
                 : 'Escaped'
               : 'Fell on F' + r.floor + (r.site !== undefined ? ' · ' + roads[r.site].town : '')) +
+            (r.seed != null ? ' · Seed ' + r.seed : '') +
             ' · Lv ' +
             r.level +
             ' · ' +
@@ -532,6 +561,10 @@ function show(which, notice) {
   modal.scrollTop = 0
 }
 function save() {
+  if (screen === 'town' && g.vaultPrize) {
+    fanfare('Vault liberated', g.vaultPrize)
+    delete g.vaultPrize
+  }
   $('#unsaved').hidden = book.save(slot, g)
   if (screen === 'town') drawTown()
   else hud()
@@ -558,7 +591,7 @@ function animate(list) {
   const boss = g.units.find((u) => u.boss && u.awake)
   if (boss && !boss.announced && g.road) {
     boss.announced = true
-    fanfare('Guardian of ' + region(g).relic, region(g).guardian)
+    fanfare(g.side?.name || 'Guardian of ' + region(g).relic, boss.title || region(g).guardian)
   } else if (list.some((e) => e.kind === 'descend') && g.road)
     fanfare(g.returning ? 'Ascent' : 'Descent', region(g).dungeon + ' · ' + g.floor)
   view.effects(list)
@@ -613,14 +646,20 @@ function menu() {
           '<small>' + escapeHTML(hero.name) + ' · ' + place(book.slots[last]) + '</small>',
         )
       : '') +
-    entry('new', 'New game', picture('sword')) +
+    entry(
+      'new',
+      challenge(location.hash.slice(6)) != null && location.hash.startsWith('#seed=')
+        ? 'New challenge'
+        : 'New game',
+      picture('sword'),
+    ) +
     entry('records', 'Saved games', picture('scroll')) +
     entry('settings', 'Settings', svg(icons.settings))
 }
 function changeScreen(next) {
   show('')
   clearTimeout(walkingTimer)
-  document.body.classList.remove('walking')
+  document.body.classList.remove('walking', 'onTrail')
   screen = next
   for (const mode of ['home', 'create', 'play', 'town']) document.body.classList.toggle(mode, mode === next)
   $('#town').hidden = next !== 'town'
@@ -644,7 +683,11 @@ function preview() {
   const c = roleOf(draft)
   if (!$('#roles').childElementCount)
     $('#roles').innerHTML = classes
-      .map((item, i) => button('role-' + i, picture(item.icon) + '<span>' + item.name + '</span>', 'role'))
+      .map((item, i) =>
+        i < 5 || book.chronicle.unlocked?.[item.name]
+          ? button('role-' + i, picture(item.icon) + '<span>' + item.name + '</span>', 'role')
+          : '',
+      )
       .join('')
   if (!$('#dyes').childElementCount)
     $('#dyes').innerHTML = dyes
@@ -665,7 +708,12 @@ function preview() {
     ['roles', classes.indexOf(c)],
     ['dyes', draft.dye],
   ]) {
-    Array.from($('#' + id).children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === active)))
+    Array.from($('#' + id).children).forEach((b, i) =>
+      b.setAttribute(
+        'aria-pressed',
+        String((id === 'roles' ? Number(b.dataset.action.split('-')[1]) : i) === active),
+      ),
+    )
   }
   $('#specialty').textContent = c.name + ' · ' + c.title
   $('#attributes').innerHTML = [
@@ -678,11 +726,16 @@ function preview() {
     .join('')
   view.preview(draft, $('#stage'))
 }
+function selectSeed(seed) {
+  runSeed = seed
+  $('#slotName').textContent = 'Slot 0' + (slot + 1) + ' · ' + (seed == null ? 'Random' : seed) + ' ▾'
+}
 function create(i) {
   slot = i
   draft = adventurer()
   $('#heroName').value = ''
-  $('#slotName').textContent = 'Slot 0' + (slot + 1)
+  $('#roles').replaceChildren()
+  selectSeed(location.hash.startsWith('#seed=') ? challenge(location.hash.slice(6)) : undefined)
   changeScreen('create')
   preview()
 }
@@ -691,11 +744,11 @@ function launch(run) {
   Object.assign(g, continueCampaign(run))
   resume()
 }
-function resume() {
+function resume(arriving = false) {
   selected = 'strike'
   changeScreen(g.inTown ? 'town' : 'play')
   if (!g.inTown) {
-    view.floor()
+    view.floor(arriving)
     notices(true)
   }
   save()
@@ -705,12 +758,13 @@ $('#identity').addEventListener('submit', (e) => {
   if (screen !== 'create') return
   sounds.play('descend')
   $('#heroName').blur()
-  launch(
-    inherit(
-      newCampaign(undefined, { ...draft, name: $('#heroName').value }, book.chronicle.grave),
-      book.chronicle.world,
-    ),
+  const run = newCampaign(
+    runSeed,
+    { ...draft, name: $('#heroName').value },
+    runSeed == null ? book.chronicle.grave : null,
   )
+  if (runSeed != null) run.challenge = true
+  launch(run.challenge ? run : inherit(run, book.chronicle.world))
 })
 function streetStep(action) {
   const p = street(g),
@@ -744,6 +798,23 @@ function input(action, uid) {
   if (!view || !action) return
   clearTimeout(walkingTimer)
   sounds.start()
+  if (screen === 'create') {
+    if (action === 'seeds') return show('seeds')
+    if (panel === 'seeds' && ['custom-seed', 'daily', 'random-seed'].includes(action)) {
+      const seed =
+        action === 'daily'
+          ? dailySeed()
+          : action === 'custom-seed'
+            ? challenge($('#challengeSeed').value)
+            : undefined
+      if (action === 'custom-seed' && seed == null) {
+        $('#seedError').textContent = 'Use a whole number from 0 to 4294967295.'
+        return
+      }
+      selectSeed(seed)
+      return show('')
+    }
+  }
   if (action.startsWith('inv:')) return bag?.handle(action)
   if (action === 'honors') {
     changeScreen('home')
@@ -764,10 +835,63 @@ function input(action, uid) {
     } else create(free)
     return
   }
+  if (panel === 'journal' && action === 'copy-challenge') {
+    const text =
+      location.protocol === 'file:'
+        ? String(g.seed)
+        : location.origin + location.pathname + '#seed=' + g.seed
+    const target = $('[data-action="copy-challenge"]')
+    const fallback = () => {
+      const code = document.createElement('input')
+      code.readOnly = true
+      code.value = text
+      target.replaceWith(code)
+      code.select()
+    }
+    if (!navigator.clipboard) return fallback()
+    return navigator.clipboard.writeText(text).then(() => (target.textContent = 'Copied'), fallback)
+  }
   if (g.status === 'play' && action === 'journal') return show('journal')
   if (screen === 'town' && g.status === 'play') {
     const [cmd, param] = action.split('-'),
       n = Number(param)
+    if (panel === 'retirement' && cmd === 'destiny' && ascensionReady(g)) return show(action)
+    if (panel === 'destiny-' + n && cmd === 'fate' && endRun(g, n)) return save()
+    if (action === 'explore') {
+      if (panel === 'retirement' && !g.inverted) worldAction(g, 'invert')
+      show('')
+      roadMode = 'trail'
+      trailNote = ''
+      setOut(g)
+      view.explore()
+      return save()
+    }
+    if (roadMode === 'trail') {
+      if (cmd === 'stride') {
+        trailNote = walkTrail(g, n) ? '' : 'The way is sealed.'
+        return save()
+      }
+      if (cmd === 'wild') {
+        trailNote = worldAction(g, param) || 'Nothing here for now.'
+        if (param === 'invert') view.explore()
+        return save()
+      }
+      if (cmd === 'port') {
+        const p = point(g)
+        if (!p || p.i !== n) return
+        if (!g.inverted && p.kind === 'town') return input(g.road.site === n ? 'walk' : 'travel-' + n)
+        if (n !== g.road.site) {
+          if (crossing(g, n)) return show('crossing-' + n)
+          const cursor = setOut(g)
+          if (!townAction(g, 'travel', n)) return
+          cursor.base = n
+        }
+        if (!townAction(g, 'outpost')) return resume()
+        sounds.play('descend')
+        return resume(true)
+      }
+      if (['walk', 'town', 'roads'].includes(action)) view.village(plan, street(g))
+    }
     if (walking() && !panel) {
       if (cmd === 'approach') return approach(n)
       if (action === 'interact') {
@@ -805,7 +929,13 @@ function input(action, uid) {
     if (cmd === 'travel' && crossing(g, n)) return show('crossing-' + n)
     if (cmd === 'pass') {
       if (panel !== 'crossing-' + n || !travelChoice(g, n, action.split('-')[2])) return
+      const portal = roadMode === 'trail' && point(g)?.i === n && (g.inverted || point(g)?.kind === 'vault')
+      const cursor = portal ? setOut(g) : null
       if (townAction(g, 'travel', n)) {
+        if (portal) {
+          cursor.base = n
+          if (townAction(g, 'outpost')) return resume(true)
+        }
         sounds.play('level')
         return resume()
       }
@@ -814,7 +944,7 @@ function input(action, uid) {
     if (['enter', 'travel', 'retire'].includes(cmd)) {
       if (!townAction(g, cmd, n)) return
       sounds.play(cmd === 'enter' ? 'descend' : 'level')
-      return resume()
+      return resume(cmd === 'enter')
     }
     if (cmd === 'talk' || action === 'lift-list' || action === 'retirement') {
       sounds.play('click')
@@ -899,7 +1029,7 @@ function input(action, uid) {
     if (cmd === 'role' || cmd === 'dye') {
       if (cmd === 'role') {
         draft.role = classes[i].name
-        if (!draft.customDye) draft.dye = [0, 1, 0, 3, 5][i]
+        if (!draft.customDye) draft.dye = [0, 1, 0, 3, 5, 2, 4][i]
       } else {
         draft.dye = i
         draft.customDye = true
@@ -914,6 +1044,13 @@ function input(action, uid) {
       sounds.play('level')
       save()
     }
+    return
+  }
+  if (panel === 'field' && action === 'venerate' && venerate(g)) {
+    log(g, 'The Ascended · ' + instruction(g), 'gold')
+    save()
+    show('')
+    sounds.play('level')
     return
   }
   if (panel === 'field' && action.startsWith('faith-')) {
@@ -1025,6 +1162,20 @@ let previous = 0
 window.addEventListener('keydown', (event) => {
   if (event.metaKey || event.altKey || event.ctrlKey || event.target.matches?.('select,input')) return
   const k = event.key.toLowerCase()
+  if (screen === 'town' && roadMode === 'trail' && !panel) {
+    const dir = ['w', 'd', 's', 'a', 'arrowup', 'arrowright', 'arrowdown', 'arrowleft'].indexOf(k)
+    if (dir >= 0) {
+      event.preventDefault()
+      if (event.repeat && performance.now() - previous < 150) return
+      previous = performance.now()
+      return input('stride-' + (dir % 4))
+    }
+    if ((k === ' ' || k === 'enter') && !event.target.matches('button:focus-visible')) {
+      event.preventDefault()
+      if (!event.repeat) input($('.trailActions .goldButton:not(:disabled)')?.dataset.action)
+      return
+    }
+  }
   if (
     walking() &&
     !panel &&

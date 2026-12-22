@@ -787,3 +787,76 @@ body.walking .roadTop {
 .herald article{border-top:1px solid #894c36;margin-top:.45rem;padding-top:.45rem;color:#321322;overflow-wrap:anywhere}
 .herald small{color:#763930;font:1rem Pixel}
 .herald~h3{font:2rem Jacquard;color:var(--gold);margin:1rem auto .3rem}
+
+.mapDetail .trailEntry { grid-column: 1/-1; }
+.trailEntry button {
+  width: 100%;
+  background: linear-gradient(95deg, #352450, #49305d, #352450);
+  color: var(--gold);
+  border: 2px solid #ab80ad;
+  min-height: 46px;
+}
+body.town.onTrail #world { display: block; }
+body.onTrail #town {
+  background: transparent;
+  pointer-events: none;
+  overflow: hidden;
+  justify-content: space-between;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+.trailTitle, .trailActions button {
+  color: var(--cream);
+  border: 2px solid #906589;
+  background: linear-gradient(#331e47f5, #160e26ed);
+  box-shadow: 0 3px #130d1f, inset 0 0 0 2px #21172f;
+}
+.trailTitle {
+  text-align: center;
+  margin-inline: auto;
+  padding: 8px 16px;
+  display: grid;
+  gap: 3px;
+  text-shadow: 0 2px #100921;
+  font-size: clamp(18px, 1.25rem, 26px);
+}
+.trailTitle b { color: var(--gold); font-size: 1.36em; }
+.trailTitle small { color: #92ebff; font-size: .95em; }
+.trailActions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: end;
+  width: min(100%, 1280px);
+  margin-inline: auto;
+}
+.trailActions > div { display: grid; gap: 7px; }
+.trailPad { grid-template-areas: ". n ." "w s e"; }
+.step1 { grid-area: n; }
+.step2 { grid-area: e; }
+.step3 { grid-area: s; }
+.step4 { grid-area: w; }
+.trailActions button {
+  pointer-events: auto;
+  min-height: 48px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: clamp(18px, 1.3rem, 25px);
+}
+.trailActions .goldButton { color: var(--gold); border-color: var(--gold); }
+.trailActions button:active { transform: translateY(2px); }
+.trailActions button:disabled { filter: grayscale(1); opacity: .78; }
+.trailPad button {
+  width: clamp(46px, 14vw, 82px);
+  aspect-ratio: 1;
+  color: #ffe4ac;
+  font: 24px/1 sans-serif;
+}
+@media (max-height: 500px) {
+  .trailTitle { font-size: 17px; padding: 4px 10px; }
+  .trailTitle small { display: none; }
+  .trailActions > div:not(.trailPad) { grid-template-columns: repeat(2, minmax(96px,1fr)); max-width: 48%; }
+  .trailPad button { width: 56px; }
+}
+
+.trailWay { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

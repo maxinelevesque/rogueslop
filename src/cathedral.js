@@ -18,6 +18,20 @@ export function cathedral(
       w = (r.w + 0.5) * TILE - 0.57,
       d = (r.d + 0.5) * TILE - 0.6
     const back = z - d + 0.36
+    // The night cities hang from the vault. Use the masonry batches so
+    // these towers add no per-building draw calls.
+    if (g.side?.slot === 'mirror' || r.wonder === 4) {
+      for (let i = 0; i < 15; i++) {
+        const a = (2 * Math.PI * i) / 15
+        const px = x + Math.cos(a) * w * 0.8,
+          pz = z + Math.sin(a) * d * 0.8
+        const y = 7.4 + ((i * 7) % 5) * 0.73
+        ring(px, y + 2.58, pz, 0.65, 5.2, dark, 6)
+        for (const level of [0, 1, 2]) ring(px, y + 0.6 + level * 1.17, pz, 0.718, 0.12, gold, 6)
+        for (let v = 0; v < 4; v++) ring(px, y - v * 0.24, pz, 0.6 - 0.132 * v, 0.28, edge, 6)
+        box(px, y - 1.17, pz, 0.11, 0.74, 0.11, gold)
+      }
+    }
     const color = [0xffad39, 0x76ffc8, 0xdb97ff, 0x3feaff, 0xff77a3][r.wonder] || aura
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) {
