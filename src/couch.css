@@ -1,0 +1,162 @@
+/* Scale reading surfaces independently of the renderer's grid and camera. */
+@media (min-width: 960px) and (min-height: 600px) {
+  :root:is([data-couch='on'], [data-couch='auto']:has(body.using-pad)) {
+    font-size: clamp(18px, min(1.43vw, 2.42vh), 43px);
+    --edge: max(3vw, 3vh);
+  }
+  :root:is([data-couch='on'], [data-couch='auto']:has(body.using-pad)) #modal:not(.inventory) {
+    width: min(33rem, 88vw);
+    font-size: 1.44rem;
+  }
+  :root:is([data-couch='on'], [data-couch='auto']:has(body.using-pad)) #workshop {
+    width: min(58rem, 92vw);
+  }
+  :root:is([data-couch='on'], [data-couch='auto']:has(body.using-pad)) .meter strong {
+    font-size: clamp(22px, 1.85vw, 42px);
+  }
+  :root:is([data-couch='on'], [data-couch='auto']:has(body.using-pad)) #hud #feed {
+    font-size: 1.36rem;
+  }
+}
+body.using-pad [data-pad-focus] {
+  outline: max(3px, 0.19rem) solid #ffe58d !important;
+  outline-offset: -2px;
+  filter: brightness(1.24) drop-shadow(0 0 5px #ee8e3873);
+  scroll-margin: 0.65rem;
+}
+body.using-pad #menu [data-pad-focus],
+body.using-pad #roles [data-pad-focus],
+body.using-pad #dyes [data-pad-focus] {
+  outline-offset: 5px;
+}
+body.using-pad #opening {
+  padding-bottom: max(8dvh, 4rem);
+  gap: min(5vh, 76px);
+}
+body.using-pad #creator {
+  padding-bottom: max(10dvh, 4.5rem);
+  scroll-padding-bottom: max(10dvh, 4.5rem);
+}
+body.using-pad #menu .command:not([data-pad-focus])::before,
+body.using-pad #menu .command:not([data-pad-focus])::after,
+body.using-pad #hud :is(#touch, #belt, #hints, #stormCue),
+body.using-pad .streetHint,
+body.using-pad .streetDock,
+body.using-pad #town .trailPad {
+  display: none;
+}
+body.using-pad #hud #feed {
+  bottom: max(13dvh, 5.3rem);
+  max-width: 34vw;
+}
+body.using-pad #hud #take:not([hidden]) {
+  bottom: max(13dvh, 5.3rem);
+  left: auto;
+  right: var(--edge);
+  translate: none;
+  max-width: 45vw;
+}
+body.using-pad #town:not(:has(.streetDock)) {
+  padding-bottom: max(11dvh, 5rem);
+  scroll-padding-bottom: max(11dvh, 5rem);
+}
+body.using-pad #modal[open],
+body.using-pad #padKeys[open] {
+  max-height: 77dvh;
+}
+body.using-pad {
+  --guide-edge: max(2.5dvh, env(safe-area-inset-bottom));
+}
+#padGuide {
+  position: fixed;
+  z-index: 8;
+  bottom: var(--guide-edge);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  width: max-content;
+  max-width: 94vw;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 1.7vw, 54px);
+  padding: 0.42em 0.85em;
+  border: 2px solid #99769e;
+  box-shadow: 0 0 0 3px #10091e, inset 0 2px #ffe8c64a, 0 5px #090517;
+  background: linear-gradient(#301f43f7, #120c22fa);
+  color: #ffefcf;
+  text-shadow: 0 2px #11071a;
+  font: clamp(18px, min(1.92vw, 3.4dvh), 46px)/1 VT, monospace;
+  pointer-events: none;
+}
+#padGuide span {
+  display: inline-flex;
+  gap: 0.35em;
+  align-items: center;
+  white-space: nowrap;
+}
+#padGuide b {
+  display: inline-grid;
+  place-content: center;
+  height: 1.55em;
+  min-width: 1.55em;
+  padding-inline: 0.3em;
+  border-radius: 0.26em;
+  background: #decaef;
+  box-shadow: 0 0.14em #806888;
+  font: 700 0.75em/1 system-ui, sans-serif;
+  text-shadow: none;
+  color: #180e29;
+}
+#padGuide :is(.south, .east, .west, .north) { border-radius: 50%; }
+#padGuide .south { background: #93e5a5; }
+#padGuide .east { background: #ff919b; }
+#padGuide .west { background: #88dbfe; }
+#padGuide .north { background: #ffdb72; }
+#padKeys {
+  width: min(32rem, 92vw);
+  padding: 1rem;
+}
+#padKeys output {
+  display: block;
+  min-height: 1.7em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--gold);
+}
+#padKeys :is(.letters, .edits) { display: grid; gap: 5px; }
+#padKeys .letters { grid-template-columns: repeat(6, 1fr); }
+#padKeys .edits { grid-auto-flow: column; margin-top: 0.6rem; }
+#padKeys button {
+  background: #432c56;
+  min-height: 2.1rem;
+  border: 1px solid #846093;
+}
+#padKeys .edits button { background: #5e3887; }
+@media (max-width: 800px), (max-height: 600px) {
+  #padGuide {
+    font-size: clamp(16px, 3.9vw, 20px);
+    gap: 0.58em;
+    padding: 0.3em 0.45em;
+  }
+  #padGuide span:nth-child(n+5) { display: none; }
+  body.using-pad #creator {
+    padding-bottom: 54px;
+    scroll-padding-bottom: 54px;
+  }
+  body.using-pad #opening {
+    padding-bottom: 54px;
+    gap: 2vh;
+  }
+}
+@media (max-width: 450px) {
+  #padGuide span:nth-child(n+4) { display: none; }
+}
+@media (max-height: 480px) {
+  body.using-pad #modal[open],
+  body.using-pad #padKeys[open] {
+    margin-top: 3dvh;
+    max-height: 81dvh;
+  }
+  #padKeys .letters { grid-template-columns: repeat(9, 1fr); }
+  #padKeys button { min-height: 1.8rem; }
+}
