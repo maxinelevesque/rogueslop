@@ -1,3 +1,4 @@
+import { installCouch } from './couch.js'
 import { point, setOut, trailMenu, walkTrail, worldAction } from './wild.js'
 import { ascensionReady, challenge, dailySeed, endRun, endings } from './beyond.js'
 import { civil, inherit } from './society.js'
@@ -66,6 +67,7 @@ const options = {
   splendor: true,
   autoHide: true,
   size: 'auto',
+  couch: 'auto',
   thirdPerson: true,
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   ...storage.get('settings'),
@@ -446,6 +448,15 @@ function show(which, notice) {
       '<p>Recover five relics across the Five Roads. Each town has a market, inn, two contracts, a town project and its own dungeon. Bring the relic home to unlock the next road.</p><p>Use the magnifier to return to town when safe. The lift remembers your position on each floor. Taking a relic seals it until you carry the relic back through the portals. Guardians can be evaded. Death ends your run.</p><p>Wander the streets for free. Tap a sign to walk there, step into a resident to talk or press Space to interact. Town guide lists every destination. The north gate leads underground, the south gate to the overworld.</p><p class="gold">' +
       objective() +
       '</p>' +
+      '<h3>Controller</h3><p>Press a button to wake your controller. Use the left stick or D-pad to move. Turn with the right stick or bumpers. In menus, move the highlight or cycle controls with the bumpers. The right stick scrolls. Triggers change inventory tabs.</p>' +
+      row('Strike / Interact / Select', 'A · ×') +
+      row('Field / Town guide / Back', 'B · ○') +
+      row('Take, use seal or search / Quests in town', 'X · □') +
+      row('Inventory', 'Y · △') +
+      row('Frost Nova / Void Bolt', 'LT / RT') +
+      row('Potion / Camera', 'L3 / R3') +
+      row('Map / Settings', 'View / Menu') +
+      '<p>On the wilderness trail, use the bumpers to choose an action. Select a text field to open the controller keyboard.</p><h3>Keyboard</h3>' +
       row('Field actions / search', 'X / C') +
       row('Use a glowing seal', 'U') +
       row('Return to town / journal', 'T / J') +
@@ -497,6 +508,13 @@ function show(which, notice) {
         .map((label) => {
           const size = label.toLowerCase()
           return `<button data-action="size-${size}" aria-pressed="${options.size === size}">${label}</button>`
+        })
+        .join('') +
+      '</fieldset><fieldset class="sizes"><legend>Couch mode · TV sizing</legend>' +
+      ['Auto', 'On', 'Off']
+        .map((label) => {
+          const mode = label.toLowerCase()
+          return `<button data-action="couch-${mode}" aria-pressed="${options.couch === mode}">${label}</button>`
         })
         .join('') +
       '</fieldset>' +
@@ -629,6 +647,7 @@ function animate(list) {
 }
 function appearance() {
   document.documentElement.dataset.size = options.size
+  document.documentElement.dataset.couch = options.couch
   document.body.classList.toggle('still', !options.motion)
   document.body.classList.toggle('third', options.thirdPerson)
 }
@@ -1083,12 +1102,13 @@ function input(action, uid) {
     show(panel === action || action === 'close' ? '' : action)
     return
   }
-  if (action.startsWith('size-')) {
-    options.size = action.slice(5)
+  if (action.startsWith('size-') || action.startsWith('couch-')) {
+    const [setting, value] = action.split('-')
+    options[setting] = value
     storage.set('settings', options)
     appearance()
     sounds.play('click')
-    for (const choice of modal.querySelectorAll('.sizes button'))
+    for (const choice of modal.querySelectorAll('.sizes [data-action^="' + setting + '-"]'))
       choice.setAttribute('aria-pressed', String(choice.dataset.action === action))
     return
   }
@@ -1314,6 +1334,16 @@ $('#sparks').innerHTML = Array.from(
 try {
   view = await createView(world, g, options)
   $('#curtain').hidden = true
+  installCouch({
+    scene: () => panel || (screen === 'town' ? roadMode : screen),
+    send: input,
+    back() {
+      if (bag?.back()) return
+      if (panel) input('close')
+      else if (screen === 'create') input('home')
+      else if (screen === 'town') input('walk')
+    },
+  })
 } catch (err) {
   console.error(err)
   $('#curtain p').textContent = 'The crypt needs WebGL 2. Enable hardware acceleration and reload.'

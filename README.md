@@ -12,6 +12,28 @@ For branch names, commits, checks and pull requests, see [Contributing](CONTRIBU
 
 For a longer balance check, run `npm run balance`. It plays all five classes on seeds 7, 41 and 109 in sequence. Use `npm run balance -- 41` for a single seed. Each JSON line records the outcome, depth, turns, attacks, damage taken, generated gear, food pressure and supplies used. The simulator knows the map, seeks the key or relic and spends heavily on healing. Use these runs to spot changes in difficulty. They cannot predict a new player’s chance of winning.
 
+## Couch Mode
+
+Open the game on the computer driving the TV, connect a controller to **that computer**, then press and release a button to wake the controller. The first press shows the controls without taking an action. Use the tailnet HTTPS address or localhost in a browser that provides a standard Gamepad mapping. Play on the TV directly to avoid a screen-mirroring round trip. Saves stay in the browser that runs the game. If the browser blocks audio, click the page once before switching to the controller.
+
+**Settings → Couch mode → Auto** enlarges the interface on big screens when you use the controller. **On** keeps TV sizing with a keyboard or mouse. **Off** keeps your normal interface size with a controller. Press a key or click to return to ordinary controls.
+
+| Xbox / PlayStation | Action |
+| --- | --- |
+| Left stick or D-pad | Walk, strafe or move the menu highlight |
+| Right stick | Turn left or right, scroll menus up or down |
+| LB RB / L1 R1 | Turn, cycle through menu controls, or pick a wilderness action |
+| A / × | Strike, interact or confirm |
+| B / ○ | Field actions, town guide, back or return to camp |
+| X / □ | Take or inspect a find, activate a seal or search. In town, open the journal |
+| Y / △ | Inventory |
+| LT RT / L2 R2 | Frost Nova and Void Bolt, or switch inventory tabs |
+| Left / right stick click | Drink a potion / change camera |
+| View / Create | Dungeon map or overworld |
+| Menu / Options | Settings |
+
+Select a name, item note or expedition code to open the on-screen keyboard. Use X / □ to delete, Y / △ to finish or B / ○ to cancel. Hold a direction to keep walking. Release the stick or D-pad when a menu opens, then move again. Attacks, purchases, spells and camera turns take one press each.
+
 ## Private hosting on macOS
 
 The live copy uses a per-user LaunchAgent and a private Tailscale Serve HTTPS route. It needs the Mac awake, the hosting user logged in and Tailscale connected. Run `tailscale serve status` for the address. The game uses port 10443.

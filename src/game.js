@@ -149,7 +149,7 @@ export function newGame(seed = Math.floor(Math.random() * 4294967296), identity,
   provision(g)
   if (campaign) Object.assign(g, { road: newRoad(), inTown: true, gold: 30, rations: 2, food: 120 })
   makeFloor(g)
-  log(g, 'Tap your portrait to choose a ring.', 'ice')
+  log(g, 'Open Gear to choose a ring.', 'ice')
   return g
 }
 export const newCampaign = (seed, identity, grave) => newGame(seed, identity, grave, true)

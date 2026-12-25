@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium } from 'playwright-core'
+import { checkController } from './controller.mjs'
 import { act, newCampaign, newGame, townAction } from '../src/game.js'
 import { gameServer } from '../hosting/serve.mjs'
 
@@ -218,6 +219,9 @@ async function checkFinale(page, press, ready, save) {
   const relic = run.loot.find((o) => o.type === 'relic')
   Object.assign(run, { x: relic.x, z: relic.z, units: [] })
   async function load() {
+    // A new portrait can still be loading after the HUD appears. Let it finish
+    // so swapping in the next fixture doesn't abort a real asset request.
+    await page.waitForFunction(() => [...document.images].every((image) => image.complete))
     await page.evaluate((g) => localStorage.setItem('undercrypt-1-slots', JSON.stringify([g])), run)
     await page.reload()
     await ready()
@@ -294,7 +298,7 @@ async function play(url, mobile) {
   page.on('response', (response) => {
     if (response.status() >= 400) errors.push(response.status() + ' ' + response.url().slice(0, 150))
   })
-  page.on('requestfailed', (request) => errors.push('Request failed ' + request.url().slice(0, 150)))
+  page.on('requestfailed', (request) => errors.push(request.failure()?.errorText + ' ' + request.url().slice(0, 150)))
   const press = (selector) => (mobile ? page.locator(selector).tap() : page.locator(selector).click())
   const ready = () => page.locator('#curtain').waitFor({ state: 'hidden' })
   const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('undercrypt-1-slots'))[0])
@@ -547,6 +551,7 @@ try {
     channel: process.env.ROGUESLOP_CHROMIUM === 'bundled' ? undefined : 'chrome',
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
   })
+  await checkController(browser, url)
   await play(url, true)
   await play(new URL('Rogueslop.html', root).href, false)
 } finally {
