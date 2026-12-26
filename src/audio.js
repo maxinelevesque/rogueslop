@@ -5,9 +5,42 @@ export function audio(settings, current = () => null) {
   let ctx,
     master,
     timer,
+    pending,
     tick = 0
+  const session = window.navigator?.audioSession
+  // WebKit normally treats game effects as ambient. Only claim media playback
+  // on request, since it can pause music from another app.
+  function route(active) {
+    if (!session) return
+    const type = active && settings.mediaAudio ? 'playback' : 'auto'
+    try {
+      if (session.type !== type) session.type = type
+    } catch {
+      // Some embedded browsers expose a read-only audio session.
+    }
+  }
+  function release() {
+    clearInterval(timer)
+    timer = null
+    pending = null
+    if (master) master.gain.value = 0
+    route(false)
+  }
+  function restore() {
+    if (ctx && settings.sound && !document.hidden) start()
+  }
+  document.addEventListener('visibilitychange', () => document.hidden ? release() : restore())
+  window.addEventListener('pagehide', release)
+  window.addEventListener('pageshow', restore)
+  window.addEventListener('focus', restore)
+  // A browser may require a real gesture even after a foreground resume.
+  function unlock() {
+    if (ctx && ctx.state !== 'running') restore()
+  }
+  window.addEventListener('pointerup', unlock, true)
+  window.addEventListener('keydown', unlock, true)
   function note(freq, end, length, volume, type = 'sine', delay = 0, pan = 0) {
-    if (!ctx || !settings.sound) return
+    if (ctx?.state !== 'running' || !settings.sound || document.hidden) return
     const t = ctx.currentTime + delay
     const osc = ctx.createOscillator(),
       amp = ctx.createGain()
@@ -26,24 +59,44 @@ export function audio(settings, current = () => null) {
     osc.start(t)
     osc.stop(t + length + 0.01)
   }
-  function start() {
-    if (!window.AudioContext) return
-    if (!ctx && settings.sound) {
-      ctx = new AudioContext()
-      master = ctx.createGain()
-      master.connect(ctx.destination)
+  function start(reset = false) {
+    if (!settings.sound || document.hidden) return release()
+    const Context = window.AudioContext || window.webkitAudioContext
+    if (!Context) return
+    if (ctx && (reset || ctx.state === 'closed')) {
+      release()
+      ctx.onstatechange = null
+      if (ctx.state !== 'closed') ctx.close().catch(() => {})
+      ctx = master = null
     }
-    if (!ctx) return
-    master.gain.value = settings.sound ? 0.5 : 0
-    if (!settings.sound || !settings.music) {
+    route(true)
+    if (!ctx) {
+      try {
+        ctx = new Context()
+        master = ctx.createGain()
+        master.connect(ctx.destination)
+      } catch {
+        // Denied audio must never prevent starting a run.
+        ctx = master = null
+        return release()
+      }
+      ctx.onstatechange = () => {
+        if (ctx.state !== 'running' || !pending) return
+        const cue = pending
+        pending = null
+        if (performance.now() < cue.until) play(cue.kind, cue.event)
+      }
+    }
+    master.gain.value = 0.5
+    if (!settings.music) {
       clearInterval(timer)
       timer = null
     }
-    if (!settings.sound) return
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+    if (ctx.state === 'interrupted' || ctx.state === 'suspended')
+      ctx.resume().catch(() => {})
     if (!timer && settings.music)
       timer = setInterval(() => {
-        if (document.hidden) return
+        if (document.hidden || ctx.state !== 'running') return
         const { site, intensity, night } = musicState(current())
         // A shared pulse lets combat enter mid-phrase without restarting music.
         const roots = [110, 82.407, 130.81, 98, 73.416]
@@ -85,6 +138,14 @@ export function audio(settings, current = () => null) {
       }, 314)
   }
   function play(kind, event) {
+    if (!ctx || !settings.sound || document.hidden) return
+    // Keep at most the current gesture while unlocking. Never queue a backlog
+    // of effects or music on a frozen audio clock.
+    if (ctx.state !== 'running') {
+      pending = { kind, event, until: performance.now() + 400 }
+      return
+    }
+    pending = null
     const pan = panOf(current(), event)
     if (kind === 'warning' || kind === 'phase') {
       note(184, 69, 0.47, 0.12, 'triangle', 0, pan)
@@ -106,5 +167,5 @@ export function audio(settings, current = () => null) {
       for (let i = 0; i < 14; i++) note(790 + (i % 5) * 185, 1220, 0.32, 0.072, 'triangle', i * 0.048)
     if (kind === 'click') note(520, 720, 0.08, 0.055, 'square', 0, pan)
   }
-  return { start, play }
+  return { start, play, canRoute: !!session }
 }

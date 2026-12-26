@@ -63,6 +63,7 @@ const roleOf = (hero) => classes.find((c) => c.name === hero.role)
 const options = {
   sound: true,
   music: false,
+  mediaAudio: false,
   splendor: true,
   autoHide: true,
   size: 'auto',
@@ -502,14 +503,21 @@ function show(which, notice) {
       '</fieldset>' +
       [
         ['thirdPerson', 'Third-person camera'],
-        ['sound', 'Sound effects'],
+        ['sound', 'Game sound'],
         ['music', 'Dungeon music'],
+        ...(sounds.canRoute ? [['mediaAudio', 'Play in Silent Mode']] : []),
         ['splendor', 'Reflections & dense particles'],
         ['motion', 'Motion effects'],
         ['autoHide', 'Fade titles and messages'],
       ]
-        .map(([k, label]) => button('toggle-' + k, row(label, options[k] ? 'On' : 'Off'), 'switch'))
+        .map(([k, label]) => {
+          const value = k === 'music' && options.music && !options.sound ? 'Muted' : options[k] ? 'On' : 'Off'
+          const control = button('toggle-' + k, row(label, value), 'switch')
+          if (k === 'mediaAudio') return control + '<small>Uses media volume and may pause other audio.</small>'
+          return control
+        })
         .join('') +
+      tab('test-sound', options.sound ? 'Test sound' : 'Enable &amp; test sound') +
       '<div class="settingsActions">' +
       tab('help', 'How to play') +
       (['play', 'town'].includes(screen)
@@ -797,6 +805,18 @@ function approach(i) {
 function input(action, uid) {
   if (!view || !action) return
   clearTimeout(walkingTimer)
+  if (action === 'test-sound' && panel === 'settings') {
+    if (!options.sound) {
+      options.sound = true
+      storage.set('settings', options)
+      if (screen === 'play') hud()
+      show('settings')
+    }
+    // Build a fresh graph even when the device reports a stale one as running.
+    sounds.start(true)
+    sounds.play('loot')
+    return
+  }
   sounds.start()
   if (screen === 'create') {
     if (action === 'seeds') return show('seeds')
@@ -1097,7 +1117,7 @@ function input(action, uid) {
     options[prop] = !options[prop]
     if (prop === 'autoHide' && screen === 'play') notices(true)
     if (prop === 'thirdPerson') view.resize()
-    if (prop === 'music' && options.music) options.sound = true
+    if ((prop === 'music' || prop === 'mediaAudio') && options[prop]) options.sound = true
     storage.set('settings', options)
     sounds.start()
     sounds.play('click')
