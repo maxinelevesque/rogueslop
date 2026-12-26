@@ -279,6 +279,38 @@ async function checkFinale(page, press, ready, save) {
   console.log('Mirror vault, Ascension, Seraph and inherited worship passed.')
 }
 
+// Measure the actual game mix delivered to Web Audio in a disposable profile.
+// This catches silent graphs even if the browser reports a running context.
+async function checkAudio(page, press) {
+  await page.evaluate(() => {
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (node, ...args) {
+      if (node === this.context.destination) {
+        const meter = this.context.createAnalyser()
+        meter.fftSize = 32768
+        connect.call(this, meter)
+        window.gameOutput = meter
+      }
+      return connect.call(this, node, ...args)
+    }
+    window.stopMeter = () => { AudioNode.prototype.connect = connect }
+  })
+  await press('#menu [data-action="settings"]')
+  await press('[data-action="toggle-sound"]')
+  assert.match(await page.locator('[data-action="test-sound"]').innerText(), /Enable/i)
+  await press('[data-action="test-sound"]')
+  await page.waitForFunction(() => {
+    const meter = window.gameOutput
+    if (meter?.context.state !== 'running') return false
+    const samples = new Float32Array(meter.fftSize)
+    meter.getFloatTimeDomainData(samples)
+    return samples.some((value) => Math.abs(value) > 0.005)
+  })
+  await page.evaluate(() => window.stopMeter())
+  await press('.settingsActions [data-action="close"]')
+  console.log('Touch mute, restore and audible Web Audio output passed.')
+}
+
 async function play(url, mobile) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1120, height: 720 },
@@ -301,6 +333,7 @@ async function play(url, mobile) {
   try {
     await page.goto(url)
     await ready()
+    if (mobile) await checkAudio(page, press)
     await press('#menu [data-action="new"]')
     await checkPortraits(page, '.role img', 5)
     await press('#slotName')

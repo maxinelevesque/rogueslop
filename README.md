@@ -161,6 +161,8 @@ Explore the side wings to find the Cinder Forge for extra sword damage, the Forb
 
 Dusk, night, dawn and day advance every 40 dungeon turns or walking steps in town. A stay at the inn advances two phases. Town weather ranges from fireflies to falling stars. **Settings → Motion effects** controls drifting particles. **Dungeon music** is off by default. Turn it on to hear each region’s theme change with nightfall, combat, guardian fights and the return journey.
 
+**Settings → Game sound** mutes both effects and music. If sound stops after switching apps or locking the screen, tap the game to resume. **Test sound** reconnects audio and plays a short chime without spending a turn. If muted, **Enable & test sound** also turns sound back on. On supported devices, **Play in Silent Mode** uses media volume and can pause other apps’ audio. Leave it off to respect the phone’s silent switch.
+
 The floor title fades after arrival and the message feed clears after a pause. Tap the map for your location or go to Settings → Adventure log for earlier messages. Toggle “Fade titles and messages” in Settings to keep them on screen.
 
 Each valid action gives enemies a turn. Opening panels, turning in place and changing the camera cost nothing.
